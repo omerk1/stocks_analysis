@@ -8,8 +8,8 @@ iteration, committed after each.
 |---|---|---|
 | 0 | setup: worktree, 13 ETFs, VIX3M | done 2026-12-07 |
 | 1 | design note (`DESIGN.md`) | done 2026-12-07 |
-| 2 | data analysis: minimal detector, counts, clustering, regimes | next |
-| 3 | baseline: forward returns for control and unconditional | |
+| 2 | data analysis: minimal detector, counts, clustering, regimes | done 2026-12-07 |
+| 3 | baseline: forward returns for control and unconditional | next |
 | 4 | module `src/signals/smt_divergence/` + tests | |
 | 5 | measure vs control | |
 | 6 | one error-analysis pass over the fixed grid | |
@@ -31,3 +31,16 @@ iteration, committed after each.
   unmatched pairs dropped from both sides. Relative-strength rank computed
   in-study over the point-in-time universe (stored table misses delisted).
   Industry → fund mapping still to be written in step 2.
+- Step 2: minimal detector `src/signals/smt_divergence/detect.py` (vectorised,
+  signal = max(t2, t'2) + R so a later B swing never leaks), loader `data.py`,
+  runs in `explore.py data-analysis` (~2 min). Results in
+  `results/data_analysis.md`, one line in `EXPLORATION_LOG.md`. Things for
+  later steps:
+  - Universe gap: ~473 members/day with bars against ~600 expected. Delisted
+    names without Tiingo bars are missing (the same gap the divergence study
+    logged). Report as a limit; not fixable tonight.
+  - Event and control live in different regimes (SMT rare in sell-offs), so
+    the stock comparison must be same-date (C1) at minimum. Index pairs can
+    only be described.
+  - Main family for steps 3–5: stock vs fund (most distinct dates).
+  - `bull_20d` ≈ 90% of `bull_swing`; report it, don't lean on it.
