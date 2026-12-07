@@ -11,8 +11,8 @@ iteration, committed after each.
 | 2 | data analysis: minimal detector, counts, clustering, regimes | done 2026-12-07 |
 | 3 | baseline: forward returns for control and unconditional | done 2026-12-07 |
 | 4 | module `src/signals/smt_divergence/` + tests | done 2026-12-07 |
-| 5 | measure vs control | next |
-| 6 | one error-analysis pass over the fixed grid | |
+| 5 | measure vs control | done 2026-12-07 |
+| 6 | one error-analysis pass over the fixed grid | next |
 | 7 | logs, findings, draft pre-registration, review, done.md, PR | |
 
 ## Notes
@@ -53,3 +53,10 @@ iteration, committed after each.
   bearish mirror, max gap, 20-day flag, tie-breaking, a truncation
   look-ahead test, ATR NaN, the loader's 2021-12-31 cap, entry lag and NaN
   past the last bar. Baseline rerun after the refactor: results identical.
+- Step 5: `compare.py` (stratified matched delta + pooled delta, 20-day block
+  bootstrap over dates; 4 tests), `explore.py measure` (~40 s),
+  `results/measurement.md`. Null across the board, inconclusive by the
+  three-verdict rule. Added C2r (date × RS third) after the first run for a
+  structural reason (sector match ≈ same fund), disclosed in the results
+  header. Step 6 should use C2r, stock vs fund, bull_swing, 5 and 10 days,
+  as its plateau read.

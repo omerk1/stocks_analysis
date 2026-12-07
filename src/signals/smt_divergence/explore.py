@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from src.signals.smt_divergence import data as sd
+from src.signals.smt_divergence.compare import matched_delta, pooled_delta
 from src.signals.smt_divergence.detect import SmtParams, detect_pairs, true_range_atr
 from src.signals.smt_divergence.outcomes import ENTRY_LAG, event_forward_returns, wide_forward_returns
 
@@ -361,9 +362,143 @@ def baseline() -> str:
     return "\n".join(out)
 
 
+
+COST_BPS = 10  # round trip, large caps (moving-averages DESIGN §6.10 tiers)
+BAND_BPS = 20  # draft kill band (DESIGN.md, "Hypothesis and draft kill criterion")
+
+
+def _rs_rank(panel: Panel) -> pd.DataFrame:
+    """Cross-sectional percentile of the trailing 126-bar total return among
+    members on each date (known at that date's close)."""
+    close = panel.bars["close"][panel.stocks]
+    mom = close / close.shift(126) - 1
+    mem = sd.member_mask(close.index, panel.stocks, panel.intervals)
+    return mom.where(mem).rank(axis=1, pct=True)
+
+
+def _fmt(d) -> dict:
+    return {"delta": f"{d.estimate:+.3f}", "95% CI": f"[{d.lo:+.3f}, {d.hi:+.3f}]",
+            "events": f"{d.n_events:,}", "dates": f"{d.n_dates:,}", "matched": f"{d.coverage:.0%}"}
+
+
+def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund", "stock_vs_spy"),
+            horizons=HORIZONS, context: bool = True) -> tuple[str, list[dict]]:
+    params = params or SmtParams()
+    panel = load_panel()
+    fams = [f for f in build_families(panel) if f.name in families]
+    rs = _rs_rank(panel)
+    rs_pos = {c: i for i, c in enumerate(rs.columns)}
+    rs_np = rs.to_numpy()
+    sector = panel.funds["sector"]
+    rows, raw_rows, shape_rows, cost_rows, ctx_rows, index_rows = [], [], [], [], [], []
+    for fam in fams:
+        ev = events(fam, params)
+        if fam.name != "index":
+            cpos = np.array([rs_pos.get(c, -1) for c in ev["column"]])
+            r = np.where(cpos >= 0, rs_np[ev["signal"].to_numpy(), np.maximum(cpos, 0)], np.nan)
+            ev["rs_bucket"] = np.floor(np.clip(r, 0, 0.9999) * 3)
+            ev["sector"] = sector.reindex(ev["column"]).fillna("?").to_numpy()
+        for vname, vdf in _variant_rows(ev).items():
+            vdf = vdf.reset_index(drop=True)
+            e = vdf["is_smt"].to_numpy()
+            d = vdf["signal_date"].to_numpy()
+            for h in horizons:
+                if fam.name == "index":
+                    y = vdf[f"ret_{h}_atr"].to_numpy()
+                    p = pooled_delta(y, e, d)
+                    index_rows.append({"variant": vname, "h": h, **_fmt(p)})
+                    continue
+                y = vdf[f"exret_{h}_atr"].to_numpy()
+                yb = vdf[f"exret_{h}"].to_numpy() * 1e4
+                p = pooled_delta(y, e, d)
+                c1 = matched_delta(y, e, d.astype("datetime64[D]").astype(np.int64), d)
+                key2 = (pd.Series(d).astype(str) + "|" + vdf["rs_bucket"].astype(str) + "|" + vdf["sector"]).to_numpy()
+                ok = ~np.isnan(vdf["rs_bucket"].to_numpy())
+                c2 = matched_delta(np.where(ok, y, np.nan), e, key2, d)
+                c2b = matched_delta(np.where(ok, yb, np.nan), e, key2, d)
+                key3 = (pd.Series(d).astype(str) + "|" + vdf["rs_bucket"].astype(str)).to_numpy()
+                c3 = matched_delta(np.where(ok, y, np.nan), e, key3, d)
+                c3b = matched_delta(np.where(ok, yb, np.nan), e, key3, d)
+                line = {"family": fam.name, "variant": vname, "h": h,
+                        "pooled": f"{p.estimate:+.3f}", "C1 date": f"{c1.estimate:+.3f} [{c1.lo:+.3f}, {c1.hi:+.3f}]",
+                        "C2 date×rs×sector": f"{c2.estimate:+.3f} [{c2.lo:+.3f}, {c2.hi:+.3f}]",
+                        "C2 events": f"{c2.n_events:,}", "C2 dates": f"{c2.n_dates:,}", "C2 matched": f"{c2.coverage:.0%}",
+                        "C2r date×rs": f"{c3.estimate:+.3f} [{c3.lo:+.3f}, {c3.hi:+.3f}]",
+                        "C2r dates": f"{c3.n_dates:,}", "C2r matched": f"{c3.coverage:.0%}"}
+                rows.append(line)
+                n_smt = int(e.sum())
+                verdict = ("dead" if (-BAND_BPS < c2b.lo and c2b.hi < BAND_BPS) else
+                           "alive" if (c2b.lo > COST_BPS or c2b.hi < -COST_BPS) else
+                           "excludes 0, below cost" if (c2b.lo > 0 or c2b.hi < 0) else "inconclusive")
+                raw_rows.append({"family": fam.name, "variant": vname, "h": h,
+                                 "C2 delta (bps)": f"{c2b.estimate:+.1f}",
+                                 "95% CI (bps)": f"[{c2b.lo:+.1f}, {c2b.hi:+.1f}]",
+                                 "reading vs ±20 bps band": verdict,
+                                 "C2r delta (bps)": f"{c3b.estimate:+.1f}",
+                                 "C2r 95% CI (bps)": f"[{c3b.lo:+.1f}, {c3b.hi:+.1f}]"})
+                if h == 10:
+                    cost_rows.append({"family": fam.name, "variant": vname, "signals/yr": f"{n_smt / 12:,.0f}",
+                                      "cost/trade (bps)": COST_BPS,
+                                      "C2 at CI low (bps, net)": f"{c2b.lo - COST_BPS:+.1f}",
+                                      "C2 at CI high (bps, net)": f"{c2b.hi - COST_BPS:+.1f}"})
+                    sm = vdf[e]
+                    shape_rows.append({"family": fam.name, "variant": vname, "set": "smt",
+                                       **shape(sm["exret_10_atr"], sm["signal_date"])})
+                    cm = vdf[~e]
+                    shape_rows.append({"family": fam.name, "variant": vname, "set": "control",
+                                       **shape(cm["exret_10_atr"], cm["signal_date"])})
+                if context and h == 10 and vname == "bull_swing":
+                    cx = panel.context.reindex(pd.DatetimeIndex(d))
+                    splits = {
+                        "panic (VIX/VIX3M>1)": np.where(cx["vix_ratio"].to_numpy() > 1, "yes", "no"),
+                        "breadth third": pd.cut(cx["pct_above_sma50"].to_numpy(), [-1, 1/3, 2/3, 2],
+                                                labels=["low", "mid", "high"]).astype(str),
+                        "era": pd.cut(vdf["year"], [2009, 2013, 2017, 2021],
+                                      labels=["2010-13", "2014-17", "2018-21"]).astype(str).to_numpy(),
+                    }
+                    for sname, lab in splits.items():
+                        for val in sorted(set(lab)):
+                            m = lab == val
+                            res = matched_delta(y[m], e[m], d[m].astype("datetime64[D]").astype(np.int64), d[m])
+                            ctx_rows.append({"family": fam.name, "split": sname, "value": val, **_fmt(res)})
+    text = ["# Measurement: SMT events against the control (exploration step 5)", "",
+            "Exploration only; nothing here is a finding. Outcome: forward return in excess of SPY, in "
+            "ATR units (1.0 = one average daily range), from the close one bar after the signal. Delta = "
+            "SMT events minus control events (A's same lower low, B also broke down). "
+            "**Pooled** = no matching (regimes differ, see data analysis); **C1** = within the same "
+            "signal date; **C2** = within date × relative-strength third × sector (the headline). "
+            "95% CIs: 20-day block bootstrap over dates, 2,000 draws. Dates = distinct signal dates of "
+            "the matched events (effective N). "
+            f"Settings L={params.left}, R={params.right}, Δt={params.match_window}. 2010–2021 only.", "",
+            "**C2r** (date × relative-strength third, no sector) was added after the first run, for a "
+            "structural reason, not a result: matching on sector puts most stocks against the *same* "
+            "fund, whose swing is either a higher low or a lower low for all of them, so an SMT event "
+            "and a control rarely share a stratum (C2 keeps ~20% of events). The same holds harder for "
+            "stock vs SPY: on any date SPY's verdict is shared by every stock, so that family can't be "
+            "date-matched at all (8–25% kept) and is description only, like the index pairs.", "",
+            "## Stock families", "", _md_table(pd.DataFrame(rows)), "",
+            "## The C2 delta in basis points, against the draft kill band", "",
+            f"Dead = whole CI inside ±{BAND_BPS} bps; alive = CI clear of 0 and beyond the "
+            f"{COST_BPS} bps round-trip cost; excludes 0 but below cost; else inconclusive. "
+            "Bear rows: a working bearish signal is negative.", "",
+            _md_table(pd.DataFrame(raw_rows)), "",
+            "## Costs (10-day horizon)", "",
+            f"Annual drag if every SMT signal were traded = signals/yr × {COST_BPS} bps.", "",
+            _md_table(pd.DataFrame(cost_rows)), "",
+            "## Distribution shape, 10-day excess return in ATR (description only)", "",
+            _md_table(pd.DataFrame(shape_rows)), ""]
+    if index_rows:
+        text += ["## Index pairs: pooled delta only (raw return in ATR; cannot be date-matched)", "",
+                 _md_table(pd.DataFrame(index_rows)), ""]
+    if ctx_rows:
+        text += ["## Context splits: C1 delta, bull_swing, 10 days (description only)", "",
+                 _md_table(pd.DataFrame(ctx_rows)), ""]
+    return "\n".join(text), raw_rows
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["data-analysis", "baseline"])
+    ap.add_argument("command", choices=["data-analysis", "baseline", "measure"])
     args = ap.parse_args()
     RESULTS.mkdir(parents=True, exist_ok=True)
     if args.command == "data-analysis":
@@ -373,6 +508,10 @@ def main() -> None:
     elif args.command == "baseline":
         text = baseline()
         (RESULTS / "baseline.md").write_text(text + "\n")
+        print(text)
+    elif args.command == "measure":
+        text, _ = measure()
+        (RESULTS / "measurement.md").write_text(text + "\n")
         print(text)
 
 

@@ -214,3 +214,60 @@ def test_wide_return_matches_event_return_and_keeps_nan():
     assert wide.iloc[10, 2] == pytest.approx(r[0]) and wide.iloc[30, 0] == pytest.approx(r[1])
     assert np.isnan(wide.iloc[19, 1]) and np.isnan(wide.iloc[14, 1])  # entry / exit on the gap
     assert wide.iloc[-6:].isna().all().all()
+
+
+# --- matched comparison ------------------------------------------------------
+
+from src.signals.smt_divergence.compare import matched_delta  # noqa: E402
+
+
+def test_matched_delta_removes_date_effect():
+    # each date has its own level; events sit 0.5 above controls on every date,
+    # but most events fall on high-level dates -- a pooled mean would be biased
+    rows = []
+    for d in range(100):
+        level = 5.0 if d % 2 else 0.0
+        n_ev = 9 if d % 2 else 1
+        rows += [(level + 0.5, True, d)] * n_ev + [(level, False, d)] * 5
+    y, e, d = map(np.array, zip(*rows))
+    res = matched_delta(y.astype(float), e, d, d, n_boot=200)
+    assert res.estimate == pytest.approx(0.5)
+    assert res.lo == pytest.approx(0.5) and res.hi == pytest.approx(0.5)
+    assert res.coverage == 1.0 and res.n_dates == 100
+    pooled = y[e].mean() - y[~e].mean()
+    assert pooled > 2  # the confound the matching removes
+
+
+def test_matched_delta_drops_strata_without_control_and_nan():
+    y = np.array([1.0, 0.0, 3.0, np.nan, 0.0])
+    e = np.array([True, False, True, True, False])
+    s = np.array([0, 0, 1, 2, 2])  # stratum 1 has no control; stratum 2's event is NaN
+    res = matched_delta(y, e, s, s, n_boot=50)
+    assert res.estimate == pytest.approx(1.0)
+    assert res.n_events == 1
+    assert res.coverage == pytest.approx(0.5)  # 1 of the 2 non-NaN events matched
+
+
+def test_matched_delta_null_ci_coverage():
+    # no effect: across repeated samples the 95% CI should cover zero ~95% of the time
+    rng = np.random.default_rng(1)
+    covered = 0
+    reps = 60
+    for _ in range(reps):
+        n = 3000
+        d = rng.integers(0, 600, n)
+        e = rng.random(n) < 0.3
+        y = rng.normal(0, 1, n) + (d % 7) * 0.3
+        res = matched_delta(y, e, d, d, n_boot=300, seed=int(rng.integers(1 << 30)))
+        covered += res.lo < 0 < res.hi
+    assert covered / reps >= 0.85
+
+
+def test_pooled_delta_is_plain_difference():
+    from src.signals.smt_divergence.compare import pooled_delta
+    y = np.array([2.0, 4.0, 1.0, 1.0, 1.0])
+    e = np.array([True, True, False, False, False])
+    d = np.array([0, 1, 0, 1, 2])
+    res = pooled_delta(y, e, d, n_boot=50)
+    assert res.estimate == pytest.approx(3.0 - 1.0)
+    assert res.n_events == 2 and res.n_dates == 2
