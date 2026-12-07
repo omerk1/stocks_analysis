@@ -12,8 +12,8 @@ iteration, committed after each.
 | 3 | baseline: forward returns for control and unconditional | done 2026-12-07 |
 | 4 | module `src/signals/smt_divergence/` + tests | done 2026-12-07 |
 | 5 | measure vs control | done 2026-12-07 |
-| 6 | one error-analysis pass over the fixed grid | next |
-| 7 | logs, findings, draft pre-registration, review, done.md, PR | |
+| 6 | one error-analysis pass over the fixed grid | done 2026-12-07 |
+| 7 | logs, findings, draft pre-registration, review, done.md, PR | next |
 
 ## Notes
 
@@ -60,3 +60,8 @@ iteration, committed after each.
   structural reason (sector match ≈ same fund), disclosed in the results
   header. Step 6 should use C2r, stock vs fund, bull_swing, 5 and 10 days,
   as its plateau read.
+- Step 6: `explore.py grid` (~70 s), `results/grid.md`. No plateau; the
+  L=10 corner (both directions underperform) is a lead at most. Step 7:
+  findings summary should say "inconclusive, no pre-registration warranted
+  for the SMT reading"; the L=10 "diverged stock lags" lead could be a
+  separate, later idea (owner's call), not part of this PR.

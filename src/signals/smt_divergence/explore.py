@@ -496,9 +496,79 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
     return "\n".join(text), raw_rows
 
 
+
+def _c2r(ev: pd.DataFrame, rs_np: np.ndarray, rs_pos: dict, h: int, bps: bool = False):
+    cpos = np.array([rs_pos.get(c, -1) for c in ev["column"]])
+    r = np.where(cpos >= 0, rs_np[ev["signal"].to_numpy(), np.maximum(cpos, 0)], np.nan)
+    bucket = np.floor(np.clip(r, 0, 0.9999) * 3)
+    d = ev["signal_date"].to_numpy()
+    y = ev[f"exret_{h}"].to_numpy() * 1e4 if bps else ev[f"exret_{h}_atr"].to_numpy()
+    y = np.where(np.isnan(bucket), np.nan, y)
+    key = (pd.Series(d).astype(str) + "|" + pd.Series(bucket).astype(str)).to_numpy()
+    return matched_delta(y, ev["is_smt"].to_numpy(), key, d)
+
+
+def grid() -> str:
+    """Plateau check over the fixed L/R/dt grid, then an error-analysis cut
+    of the default setting. Stock vs fund only (the one family that can be
+    date-matched), C2r (date x relative-strength third)."""
+    panel = load_panel()
+    fam = [f for f in build_families(panel) if f.name == "stock_vs_fund"][0]
+    rs = _rs_rank(panel)
+    rs_pos = {c: i for i, c in enumerate(rs.columns)}
+    rs_np = rs.to_numpy()
+    rows = []
+    default_ev = None
+    for L, R, dt in GRID:
+        p = replace(SmtParams(), left=L, right=R, match_window=dt)
+        ev = events(fam, p)
+        if (L, R, dt) == (5, 2, 3):
+            default_ev = ev
+        line = {"L": L, "R": R, "Δt": dt}
+        for vname, kind in (("bull", "low"), ("bear", "high")):
+            sub = ev[ev["kind"] == kind].reset_index(drop=True)
+            for h in (5, 10):
+                res = _c2r(sub, rs_np, rs_pos, h, bps=True)
+                line[f"{vname} {h}d bps"] = f"{res.estimate:+.0f} [{res.lo:+.0f}, {res.hi:+.0f}]"
+            line[f"{vname} dates"] = f"{res.n_dates:,}"
+        rows.append(line)
+    out = ["# Settings grid and error analysis (exploration step 6)", "",
+           "Exploration only; nothing here is a finding. Stock vs industry/sector fund, delta = SMT "
+           "events minus control in **bps** of 5- and 10-day return in excess of SPY, matched within "
+           "date × relative-strength third (C2r, see measurement.md for why not sector), 95% CI by "
+           "20-day block bootstrap over dates. Bear: a working signal is negative. The grid was fixed "
+           "before any result (DESIGN.md); the question is whether neighbouring settings agree, not "
+           "which one is best. Dates = distinct signal dates of matched events at 10 days.", "",
+           _md_table(pd.DataFrame(rows)), ""]
+
+    # error analysis at the default setting: where do SMT events sit, and does
+    # any slice behave differently? Description only.
+    ev = default_ev[default_ev["kind"] == "low"].reset_index(drop=True)
+    ind = panel.funds["industry"].map(sd.INDUSTRY_FUND).reindex(ev["column"]).notna().to_numpy()
+    ev["fund_type"] = np.where(ind, "industry fund", "sector SPDR")
+    ev["sweep_depth_atr"] = (ev["a1"] - ev["a2"]) / (ev["atr_pct"] * fam.a_close.to_numpy()[ev["signal"], ev["col"]])
+    ev["depth third"] = pd.qcut(ev["sweep_depth_atr"], 3, labels=["shallow", "mid", "deep"]).astype(str)
+    ev["gap"] = pd.cut(ev["t2"] - ev["t1"], [0, 10, 20, 60], labels=["≤10 bars", "11-20", "21-60"]).astype(str)
+    ev["rebound third"] = pd.qcut(ev["rebound_at_entry_atr"], 3, labels=["small", "mid", "large"]).astype(str)
+    cut_rows = []
+    for col in ("fund_type", "depth third", "gap", "rebound third"):
+        for val in sorted(ev[col].dropna().unique(), key=str):
+            sub = ev[ev[col] == val].reset_index(drop=True)
+            res = _c2r(sub, rs_np, rs_pos, 10, bps=True)
+            cut_rows.append({"cut": col, "value": val, "smt rows": f"{int(sub['is_smt'].sum()):,}",
+                             "delta 10d (bps)": f"{res.estimate:+.0f}", "95% CI": f"[{res.lo:+.0f}, {res.hi:+.0f}]",
+                             "dates": f"{res.n_dates:,}", "matched": f"{res.coverage:.0%}"})
+    out += ["## Error analysis: bull swing, default setting (L=5, R=2, Δt=3), 10 days", "",
+            "Each slice compares SMT events with controls in the same slice. Sweep depth = how far A's "
+            "second low went below the first, in ATR. Rebound = how far A had already come off the low "
+            "by the entry close. Description only: these are 11 more looks.", "",
+            _md_table(pd.DataFrame(cut_rows)), ""]
+    return "\n".join(out)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["data-analysis", "baseline", "measure"])
+    ap.add_argument("command", choices=["data-analysis", "baseline", "measure", "grid"])
     args = ap.parse_args()
     RESULTS.mkdir(parents=True, exist_ok=True)
     if args.command == "data-analysis":
@@ -512,6 +582,10 @@ def main() -> None:
     elif args.command == "measure":
         text, _ = measure()
         (RESULTS / "measurement.md").write_text(text + "\n")
+        print(text)
+    elif args.command == "grid":
+        text = grid()
+        (RESULTS / "grid.md").write_text(text + "\n")
         print(text)
 
 
