@@ -32,7 +32,7 @@ _FIRST_RELEASE_REALTIME_END = "9999-12-31"
 # published (published_at = date) instead -- true in practice, not just a
 # workaround: these are all daily market-quoted values (Treasury yields, an
 # index level, VIX, the Fed funds rate) with no real multi-day revision lag.
-SAME_DAY_PUBLISHED_SERIES = {"DFF", "DGS3MO", "DGS2", "DGS10", "T10Y2Y", "VIXCLS", "SP500"}
+SAME_DAY_PUBLISHED_SERIES = {"DFF", "DGS3MO", "DGS2", "DGS10", "T10Y2Y", "VIXCLS", "VXVCLS", "SP500"}
 
 # Starting set of macro/meta-financial series -- covers money supply, the Fed
 # balance sheet, policy + full Treasury curve, inflation (CPI and the Fed's
@@ -59,6 +59,7 @@ CURATED_SERIES = {
     "DTWEXBGS": "Trade-weighted broad dollar index",
     "SP500": "S&P 500 index level (daily)",
     "VIXCLS": "CBOE Volatility Index (VIX, daily close)",
+    "VXVCLS": "CBOE S&P 500 3-Month Volatility Index (VIX3M, daily close)",
 }
 
 
