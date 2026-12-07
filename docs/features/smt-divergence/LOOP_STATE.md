@@ -10,8 +10,8 @@ iteration, committed after each.
 | 1 | design note (`DESIGN.md`) | done 2026-12-07 |
 | 2 | data analysis: minimal detector, counts, clustering, regimes | done 2026-12-07 |
 | 3 | baseline: forward returns for control and unconditional | done 2026-12-07 |
-| 4 | module `src/signals/smt_divergence/` + tests | next |
-| 5 | measure vs control | |
+| 4 | module `src/signals/smt_divergence/` + tests | done 2026-12-07 |
+| 5 | measure vs control | next |
 | 6 | one error-analysis pass over the fixed grid | |
 | 7 | logs, findings, draft pre-registration, review, done.md, PR | |
 
@@ -47,3 +47,9 @@ iteration, committed after each.
 - Step 3: `explore.py baseline` (~40 s), `results/baseline.md`. Control ≈
   same-date average (no reversal edge to net out). Step 5 should also give
   the delta in bps (ATR × median atr_pct) to read against the ±20 bps band.
+- Step 4: one-bar lag moved into `outcomes.py` (the only place it's
+  applied); `tests/test_smt_divergence_detect.py`, 21 tests: swing timing,
+  flat bottoms, NaN windows, SMT vs control, signal = max(t2, t'2) + R,
+  bearish mirror, max gap, 20-day flag, tie-breaking, a truncation
+  look-ahead test, ATR NaN, the loader's 2021-12-31 cap, entry lag and NaN
+  past the last bar. Baseline rerun after the refactor: results identical.

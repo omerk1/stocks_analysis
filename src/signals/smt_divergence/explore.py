@@ -17,6 +17,7 @@ import pandas as pd
 
 from src.signals.smt_divergence import data as sd
 from src.signals.smt_divergence.detect import SmtParams, detect_pairs, true_range_atr
+from src.signals.smt_divergence.outcomes import ENTRY_LAG, event_forward_returns, wide_forward_returns
 
 RESULTS = Path("docs/features/smt-divergence/results")
 GRID = list(itertools.product([3, 5, 10], [2, 3], [0, 1, 3]))  # L, R, dt
@@ -111,7 +112,7 @@ def events(fam: Family, params: SmtParams) -> pd.DataFrame:
     atr = fam.a_atr.to_numpy()
     n = close.shape[0]
     s, c = ev["signal"].to_numpy(), ev["col"].to_numpy()
-    entry = s + 1
+    entry = s + ENTRY_LAG
     ok = entry < n
     ev = ev[ok].copy()
     s, c, entry = s[ok], c[ok], entry[ok]
@@ -123,39 +124,26 @@ def events(fam: Family, params: SmtParams) -> pd.DataFrame:
         (ev["a2"] - close[entry, c]) / atr[s, c])
     ev["bars_t2_to_entry"] = entry - ev["t2"].to_numpy()
     ev["year"] = pd.DatetimeIndex(ev["signal_date"]).year
-    # forward returns from the entry close; NaN when the window runs past
-    # the last loaded bar (DEV_END) -- never filled from later data
     spy = fam.spy_close.to_numpy() if fam.spy_close is not None else None
     for h in HORIZONS:
-        end = entry + h
-        inside = end < n
-        endc = np.where(inside, end, 0)
-        r = np.where(inside, close[endc, c] / close[entry, c] - 1, np.nan)
+        r, ex = event_forward_returns(close, s, c, h, spy)
         ev[f"ret_{h}"] = r
         ev[f"ret_{h}_atr"] = r / ev["atr_pct"].to_numpy()
-        if spy is not None:
-            rs = np.where(inside, spy[endc] / spy[entry] - 1, np.nan)
-            ev[f"exret_{h}"] = r - rs
-            ev[f"exret_{h}_atr"] = (r - rs) / ev["atr_pct"].to_numpy()
+        if ex is not None:
+            ev[f"exret_{h}"] = ex
+            ev[f"exret_{h}_atr"] = ex / ev["atr_pct"].to_numpy()
     return ev.reset_index(drop=True)
 
 
 def forward_wide(fam: Family, h: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Unconditional baseline: for every (date t, column) with A a member at
-    t, the return from the close of t+1 (one-bar lag) to t+1+h, raw and in
-    ATR(t) units; and in excess of SPY."""
-    close = fam.a_close
-    entry = close.shift(-1)
-    r = close.shift(-1 - h) / entry - 1
-    atr_pct = fam.a_atr / close
-    mem = fam.member
-    r = r.where(mem)
-    out_atr = r / atr_pct
-    if fam.spy_close is not None:
-        spy = fam.spy_close
-        rs = spy.shift(-1 - h) / spy.shift(-1) - 1
-        ex = r.sub(rs, axis=0)
-        return out_atr, ex.div(atr_pct)
+    t, the h-bar return after the entry lag, in ATR(t) units; and in excess
+    of SPY."""
+    r, ex = wide_forward_returns(fam.a_close, h, fam.spy_close)
+    atr_pct = fam.a_atr / fam.a_close
+    out_atr = r.where(fam.member) / atr_pct
+    if ex is not None:
+        return out_atr, ex.where(fam.member) / atr_pct
     return out_atr, None
 
 
