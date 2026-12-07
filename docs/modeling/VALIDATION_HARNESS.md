@@ -824,6 +824,36 @@ Build order, one PR each, each with its own tests:
      - **If revisited:** a target in ATR units, or the excess return with the date's beta
        taken out, would test the idea without rewarding beta. That's a new look, not this
        one.
+   - **Short-term reversal (2026-12-07, Track A, dev window only, no claim).** Last
+     week's losers tend to bounce against the market. B4 already holds the 1-month form
+     (`mom_1_0_rank`); this round adds 5-day forms and asks whether the combined model
+     picks better with them.
+     - **Columns** (`features/reversal.py`, registry group `reversal`, prior weak):
+       `mom_5_0_rank` (the 5-day return, ranked per date), `ret_5_atr` (that return in
+       the name's own ATR(14) units, so it doesn't just favour volatile names: the
+       market-relative round's lesson) and `sector_rel_ret_5` (minus the equal-weight
+       mean of that date's same-sector members; sector is current-state, its documented
+       leak inherited). Ratios of prices up to t only; covered by the leakage gate as
+       registered sources, then the same-ticker vendor check on the three. They live in
+       their own cache (`build-features --group reversal`, `sp500_reversal`) joined to
+       `sp500_levels` on (ticker, date), so the frozen model's cache and the check that
+       its archived fits used it stay as they were.
+     - **Sides** (`src/models/reversal.py`, `cli run-reversal` / `close-reversal`):
+       *new* = the frozen 24 columns + the three, refitted the frozen model's way (v1
+       classifier, inner-fold isotonic calibration, seeds 0/1/2 averaged), ranked by EV
+       in ATRs, top 20; *rule* = each date's 20 lowest `ret_5_atr` from the same pool, no
+       fit, a benchmark only; *frozen* and *B4* = the archived dev predictions
+       (`S2_no_market_v`, `_seed1`, `_seed2`); *market* = every pool row. Same test dates
+       (2014–2021, expanding, purged), every trading side net of 10 bps, the market at
+       none, pooled over the 9 cells per horizon, 99% date-block CI, 10,000 draws. Each
+       side's picks' beta, ATR / close, expectancy at 0/10/25 bps, and *repeat share*
+       (the share of a day's picks also picked the day before: low means a held portfolio
+       would trade more than the scorecard's one round trip per pick already charges).
+     - **Rule fixed before the run** (`reversal.carry_forward`): carry forward if, at one
+       horizon or more, new − frozen ≥ +10 bps, positive in ≥ 5 of the 8 years, with the
+       new picks' beta ≤ the frozen picks' + 0.05 and ATR / close ≤ the frozen picks' ×
+       1.10 (a gain bought with beta or volatility doesn't count); and at no horizon does
+       that CI sit wholly below zero. The rule's own readout decides nothing.
    - **Step 3:**
      divergences, patterns and the rest. Divergence features must follow the four
      divergence-feature constraints in `LRP.md` §2.4 (Done #107); read them there, not
