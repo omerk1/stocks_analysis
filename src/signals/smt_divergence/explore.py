@@ -36,6 +36,7 @@ class Family:
     a_atr: pd.DataFrame
     member: pd.DataFrame  # wide bool: A counts on this date
     spy_close: pd.Series | None = None  # for excess returns (stock families)
+    a_delisted: np.ndarray | None = None  # per column: exits at its last close (outcomes.py)
 
 
 @dataclass
@@ -83,16 +84,19 @@ def build_families(panel: Panel) -> list[Family]:
     member = pd.DataFrame(True, index=idx, columns=fr["a_low"].columns)
     fams.append(Family("index", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"], fr["a_close"], fr["a_atr"], member))
     smember = sd.member_mask(idx, panel.stocks, panel.intervals)
+    delisted = sd.delisted_flags(panel.bars["close"][panel.stocks], panel.intervals)
     # stock vs industry-or-sector fund
     fund = panel.funds["industry_fund"].reindex(panel.stocks)
     have = [s for s in panel.stocks if isinstance(fund.get(s), str) and fund[s] in panel.bars["close"].columns]
     fr = _pair_frames(panel, have, [fund[s] for s in have], have)
     fams.append(Family("stock_vs_fund", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"],
-                       fr["a_close"], fr["a_atr"], smember[have], panel.bars["close"]["SPY"]))
+                       fr["a_close"], fr["a_atr"], smember[have], panel.bars["close"]["SPY"],
+                       delisted[have].to_numpy()))
     # stock vs SPY
     fr = _pair_frames(panel, panel.stocks, ["SPY"] * len(panel.stocks), panel.stocks)
     fams.append(Family("stock_vs_spy", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"],
-                       fr["a_close"], fr["a_atr"], smember, panel.bars["close"]["SPY"]))
+                       fr["a_close"], fr["a_atr"], smember, panel.bars["close"]["SPY"],
+                       delisted[panel.stocks].to_numpy()))
     return fams
 
 
@@ -127,7 +131,7 @@ def events(fam: Family, params: SmtParams) -> pd.DataFrame:
     ev["year"] = pd.DatetimeIndex(ev["signal_date"]).year
     spy = fam.spy_close.to_numpy() if fam.spy_close is not None else None
     for h in HORIZONS:
-        r, ex = event_forward_returns(close, s, c, h, spy)
+        r, ex = event_forward_returns(close, s, c, h, spy, fam.a_delisted)
         ev[f"ret_{h}"] = r
         ev[f"ret_{h}_atr"] = r / ev["atr_pct"].to_numpy()
         if ex is not None:
@@ -140,7 +144,7 @@ def forward_wide(fam: Family, h: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Unconditional baseline: for every (date t, column) with A a member at
     t, the h-bar return after the entry lag, in ATR(t) units; and in excess
     of SPY."""
-    r, ex = wide_forward_returns(fam.a_close, h, fam.spy_close)
+    r, ex = wide_forward_returns(fam.a_close, h, fam.spy_close, fam.a_delisted)
     atr_pct = fam.a_atr / fam.a_close
     out_atr = r.where(fam.member) / atr_pct
     if ex is not None:
@@ -428,19 +432,25 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
                         "C2r dates": f"{c3.n_dates:,}", "C2r matched": f"{c3.coverage:.0%}"}
                 rows.append(line)
                 n_smt = int(e.sum())
-                verdict = ("alive" if (c2b.lo > COST_BPS or c2b.hi < -COST_BPS) else
-                           "dead" if (-BAND_BPS < c2b.lo and c2b.hi < BAND_BPS) else
-                           "excludes 0, below cost" if (c2b.lo > 0 or c2b.hi < 0) else "inconclusive")
+                # verdict on the headline control (C2r), in the signal's own
+                # direction (a bear signal is a short, so its gain is -delta).
+                # Dead first: a CI wholly inside the band rules out an effect
+                # big enough to matter (CLAUDE.md three-verdict rule), even if
+                # it also clears the cost.
+                sgn = -1.0 if vname.startswith("bear") else 1.0
+                lo_dir, hi_dir = sorted((sgn * c3b.lo, sgn * c3b.hi))
+                verdict = ("no CI (too few dates)" if np.isnan(c3b.lo) else
+                           "dead" if (-BAND_BPS < lo_dir and hi_dir < BAND_BPS) else
+                           "alive" if lo_dir > COST_BPS else
+                           "works against the signal" if hi_dir < 0 else
+                           "excludes 0, below cost" if lo_dir > 0 else "inconclusive")
                 raw_rows.append({"family": fam.name, "variant": vname, "h": h,
                                  "C2 delta (bps)": f"{c2b.estimate:+.1f}",
-                                 "95% CI (bps)": f"[{c2b.lo:+.1f}, {c2b.hi:+.1f}]",
-                                 "reading vs ±20 bps band": verdict,
+                                 "C2 95% CI (bps)": f"[{c2b.lo:+.1f}, {c2b.hi:+.1f}]",
                                  "C2r delta (bps)": f"{c3b.estimate:+.1f}",
-                                 "C2r 95% CI (bps)": f"[{c3b.lo:+.1f}, {c3b.hi:+.1f}]"})
+                                 "C2r 95% CI (bps)": f"[{c3b.lo:+.1f}, {c3b.hi:+.1f}]",
+                                 "C2r reading vs ±20 bps band": verdict})
                 if h == 10:
-                    # in the signal's own direction: a bear signal is a short, so its gain is -delta
-                    sgn = -1.0 if vname.startswith("bear") else 1.0
-                    lo_dir, hi_dir = sorted((sgn * c3b.lo, sgn * c3b.hi))
                     cost_rows.append({"family": fam.name, "variant": vname, "signals/yr": f"{n_smt / 12:,.0f}",
                                       "cost/trade (bps)": COST_BPS,
                                       "net at CI low (bps)": f"{lo_dir - COST_BPS:+.1f}",
@@ -482,10 +492,13 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
             "stock vs SPY: on any date SPY's verdict is shared by every stock, so that family can't be "
             "date-matched at all (8–25% kept) and is description only, like the index pairs.", "",
             "## Stock families", "", _md_table(pd.DataFrame(rows)), "",
-            "## The C2 delta in basis points, against the draft kill band", "",
-            f"Dead = whole CI inside ±{BAND_BPS} bps; alive = CI clear of 0 and beyond the "
-            f"{COST_BPS} bps round-trip cost; excludes 0 but below cost; else inconclusive. "
-            "Bear rows: a working bearish signal is negative.", "",
+            "## The delta in basis points, against the draft kill band", "",
+            "The reading uses C2r (the headline match), in the signal's own direction (bear rows "
+            f"as a short). Checked in this order: dead = whole CI inside ±{BAND_BPS} bps; alive = "
+            f"whole CI beyond the {COST_BPS} bps round-trip cost; works against the signal = whole "
+            "CI on the wrong side of 0; excludes 0 but below cost; else inconclusive. No CI when "
+            "the cell has too few dates for the bootstrap. Raw deltas: a working bearish signal is "
+            "negative.", "",
             _md_table(pd.DataFrame(raw_rows)), "",
             "## Costs (10-day horizon)", "",
             f"Annual drag if every SMT signal were traded = signals/yr × {COST_BPS} bps. Net = the C2r "

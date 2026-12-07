@@ -3,12 +3,14 @@ applied here and nowhere else (repo invariant #2): a signal known at the
 close of bar s is entered at the close of s+1, and an h-bar return runs to
 the close of s+1+h.
 
-A stock whose bars end inside the window (delisted, invariant #4) exits at
+A delisted stock (invariant #4) whose bars end inside the window exits at
 its last close: the return is carried to the window's end instead of turning
-NaN and dropping the weakest names out of the sample. Entry needs a real bar
-(a stock already gone can't be bought), and gaps before a ticker's last bar
-stay NaN. A window that runs past the last loaded bar of the whole panel
-(2021-12-31) is NaN, never filled."""
+NaN and dropping the weakest names out of the sample. Only columns the
+caller marks as delisted are filled; a ticker whose data stops for another
+reason (a vendor gap) stays NaN. The last close understates a delisting
+loss when the final value is lower still (a bankruptcy cancelled near
+zero); no delisting-return assumption is added. Entry needs a real bar, and
+a window that runs past the panel's last bar (2021-12-31) is NaN."""
 
 from __future__ import annotations
 
@@ -18,21 +20,27 @@ import pandas as pd
 ENTRY_LAG = 1
 
 
-def terminal_filled(close: pd.DataFrame) -> pd.DataFrame:
-    """Each column's last valid close carried forward over its trailing
-    NaNs only (after the ticker's final bar); earlier gaps untouched."""
+def terminal_filled(close: pd.DataFrame, delisted: np.ndarray | None) -> pd.DataFrame:
+    """For the columns flagged in `delisted`, the last valid close carried
+    forward over the trailing NaNs only (after the final bar); earlier gaps
+    and every other column untouched."""
+    if delisted is None or not np.any(delisted):
+        return close
     alive = close.notna().iloc[::-1].cummax().iloc[::-1]  # True up to the last valid bar
-    return close.where(alive, close.ffill())
+    keep = alive | ~pd.DataFrame(np.broadcast_to(np.asarray(delisted, bool), close.shape),
+                                 index=close.index, columns=close.columns)
+    return close.where(keep, close.ffill())
 
 
 def event_forward_returns(
-    close: np.ndarray, signal: np.ndarray, col: np.ndarray, h: int, bench: np.ndarray | None = None
+    close: np.ndarray, signal: np.ndarray, col: np.ndarray, h: int,
+    bench: np.ndarray | None = None, delisted: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray | None]:
     """h-bar return of close[:, col] from the entry close after each signal
     row, and (with `bench`, a 1-D close series on the same rows) the same
     return in excess of the benchmark's."""
     n = close.shape[0]
-    exit_close = terminal_filled(pd.DataFrame(close)).to_numpy()
+    exit_close = terminal_filled(pd.DataFrame(close), delisted).to_numpy()
     entry = signal + ENTRY_LAG
     end = entry + h
     inside = end < n
@@ -47,10 +55,10 @@ def event_forward_returns(
 
 
 def wide_forward_returns(
-    close: pd.DataFrame, h: int, bench: pd.Series | None = None
+    close: pd.DataFrame, h: int, bench: pd.Series | None = None, delisted: np.ndarray | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame | None]:
     """The same for every (date t, column), t treated as the signal date."""
-    exit_close = terminal_filled(close)
+    exit_close = terminal_filled(close, delisted)
     r = exit_close.shift(-ENTRY_LAG - h) / close.shift(-ENTRY_LAG) - 1
     if bench is None:
         return r, None

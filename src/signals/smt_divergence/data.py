@@ -122,3 +122,20 @@ def context_series(raw: sqlite3.Connection, derived: sqlite3.Connection) -> pd.D
     return out
 
 
+
+
+def delisted_flags(close: pd.DataFrame, intervals: dict, end: str = DEV_END) -> pd.Series:
+    """True for a ticker whose bars stop before `end` and whose index
+    membership ended within a month of its last bar: it left the index
+    because it stopped trading (delisted, acquired), so its last close is its
+    exit. A ticker whose data just stops while it is still a member (a
+    vendor gap) is not flagged and its later windows stay NaN."""
+    last = close.apply(lambda s: s.last_valid_index())
+    stop = pd.Timestamp(end) - pd.Timedelta(days=10)
+    out = pd.Series(False, index=close.columns)
+    for t, lb in last.items():
+        if lb is None or pd.isna(lb) or lb >= stop:
+            continue
+        ends = [e for _, e in intervals.get(t, ()) if e != pd.Timestamp.max]
+        out[t] = any(lb - pd.Timedelta(days=7) <= e <= lb + pd.Timedelta(days=31) for e in ends)
+    return out

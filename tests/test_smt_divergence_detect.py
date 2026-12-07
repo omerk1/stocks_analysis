@@ -277,13 +277,30 @@ def test_delisted_stock_exits_at_last_close():
     # bars end at row 6 (delisted); a 5-bar window from entry row 4 must use
     # the last close, not turn NaN and drop out
     close = np.array([[10.0], [10.0], [10.0], [10.0], [8.0], [6.0], [4.0], [np.nan], [np.nan], [np.nan], [np.nan], [np.nan]])
-    r, _ = event_forward_returns(close, np.array([3]), np.array([0]), 5)
+    dl = np.array([True])
+    r, ex = event_forward_returns(close, np.array([3]), np.array([0]), 5, bench=np.ones(12), delisted=dl)
     assert r[0] == pytest.approx(4.0 / 8.0 - 1)
-    wide, _ = wide_forward_returns(pd.DataFrame(close), 5)
+    assert ex[0] == pytest.approx(r[0])  # flat benchmark: excess = raw
+    wide, _ = wide_forward_returns(pd.DataFrame(close), 5, delisted=dl)
     assert wide.iloc[3, 0] == pytest.approx(4.0 / 8.0 - 1)
     # no entry after the last bar: a stock already gone can't be bought
-    r, _ = event_forward_returns(close, np.array([6]), np.array([0]), 3)
+    r, _ = event_forward_returns(close, np.array([6]), np.array([0]), 3, delisted=dl)
     assert np.isnan(r[0])
+
+
+def test_only_flagged_columns_get_a_terminal_exit():
+    # col 0: delisted; col 1: data stops (vendor gap, not flagged); col 2: a
+    # gap before later bars, flagged -- the inner gap must stay NaN
+    nan = np.nan
+    close = np.array([
+        [10, 10, 10], [10, 10, nan], [8, 8, nan], [6, 6, 10], [nan, nan, 10], [nan, nan, 10], [nan, nan, 10],
+    ], dtype=float)
+    dl = np.array([True, False, True])
+    r, _ = event_forward_returns(close, np.array([1, 1]), np.array([0, 1]), 4, delisted=dl)
+    assert r[0] == pytest.approx(6.0 / 8.0 - 1)
+    assert np.isnan(r[1])
+    wide, _ = wide_forward_returns(pd.DataFrame(close), 1, delisted=dl)
+    assert np.isnan(wide.iloc[0, 2])  # exit on the inner gap (row 2): not filled
 
 
 def test_matched_delta_events_without_controls_is_empty_not_error():
@@ -301,3 +318,17 @@ def test_too_few_blocks_gives_no_ci():
     for res in (matched_delta(y, e, d, d), pooled_delta(y, e, d)):
         assert not np.isnan(res.estimate)
         assert np.isnan(res.lo) and np.isnan(res.hi)
+
+
+def test_delisted_flags_need_membership_to_end_near_last_bar():
+    idx = pd.bdate_range("2019-01-01", "2021-12-31")
+    close = pd.DataFrame({"GONE": 1.0, "GAP": 1.0, "LIVE": 1.0}, index=idx)
+    close.loc["2020-06-01":, "GONE"] = np.nan
+    close.loc["2020-06-01":, "GAP"] = np.nan
+    intervals = {
+        "GONE": [(pd.Timestamp("2015-01-01"), pd.Timestamp("2020-06-03"))],
+        "GAP": [(pd.Timestamp("2015-01-01"), pd.Timestamp.max)],  # still a member
+        "LIVE": [(pd.Timestamp("2015-01-01"), pd.Timestamp.max)],
+    }
+    flags = sd.delisted_flags(close, intervals)
+    assert flags.to_dict() == {"GONE": True, "GAP": False, "LIVE": False}

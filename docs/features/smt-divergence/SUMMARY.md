@@ -59,6 +59,10 @@ doesn't have.)
 - About 473 index members a day have bars, against roughly 600 expected:
   delisted names without Tiingo bars are missing (the same gap the
   divergence study logged).
+- Delisted stocks that do have bars exit at their last close (62 of the 83
+  stocks whose data ends before 2021; the other 21 were still index members
+  when their data stopped, so their later windows are left out). The last
+  close understates the loss when a stock is cancelled near zero.
 - Sector and industry are today's classification, not point-in-time.
 - Not checked: whether earnings news behind stock-specific lows cancels a
   bounce.

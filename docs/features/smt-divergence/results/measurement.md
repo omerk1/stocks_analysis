@@ -27,30 +27,30 @@ Exploration only; nothing here is a finding. Outcome: forward return in excess o
 | stock_vs_spy | bear_swing | 10 | +0.065 | +0.027 [+nan, +nan] | +0.282 [+nan, +nan] | 662 | 88 | 15% | +0.134 [+nan, +nan] | 110 | 31% |
 | stock_vs_spy | bear_swing | 20 | +0.073 | -0.357 [+nan, +nan] | +0.169 [+nan, +nan] | 646 | 86 | 15% | -0.128 [+nan, +nan] | 108 | 30% |
 
-## The C2 delta in basis points, against the draft kill band
+## The delta in basis points, against the draft kill band
 
-Dead = whole CI inside ±20 bps; alive = CI clear of 0 and beyond the 10 bps round-trip cost; excludes 0 but below cost; else inconclusive. Bear rows: a working bearish signal is negative.
+The reading uses C2r (the headline match), in the signal's own direction (bear rows as a short). Checked in this order: dead = whole CI inside ±20 bps; alive = whole CI beyond the 10 bps round-trip cost; works against the signal = whole CI on the wrong side of 0; excludes 0 but below cost; else inconclusive. No CI when the cell has too few dates for the bootstrap. Raw deltas: a working bearish signal is negative.
 
-| family | variant | h | C2 delta (bps) | 95% CI (bps) | reading vs ±20 bps band | C2r delta (bps) | C2r 95% CI (bps) |
+| family | variant | h | C2 delta (bps) | C2 95% CI (bps) | C2r delta (bps) | C2r 95% CI (bps) | C2r reading vs ±20 bps band |
 |---|---|---|---|---|---|---|---|
-| stock_vs_fund | bull_swing | 5 | -8.9 | [-29.2, +11.3] | inconclusive | +5.7 | [-8.5, +20.6] |
-| stock_vs_fund | bull_swing | 10 | -25.0 | [-53.8, +3.7] | inconclusive | -6.8 | [-47.0, +32.3] |
-| stock_vs_fund | bull_swing | 20 | +50.9 | [+20.9, +94.0] | alive | -9.5 | [-95.9, +52.0] |
-| stock_vs_fund | bull_20d | 5 | -8.0 | [-41.1, +27.4] | inconclusive | +9.5 | [-12.1, +30.2] |
-| stock_vs_fund | bull_20d | 10 | -35.7 | [-63.9, -7.4] | excludes 0, below cost | -2.8 | [-36.4, +29.5] |
-| stock_vs_fund | bull_20d | 20 | +40.2 | [-3.0, +88.6] | inconclusive | -3.3 | [-83.4, +63.0] |
-| stock_vs_fund | bear_swing | 5 | -5.4 | [-27.3, +18.6] | inconclusive | +15.3 | [-1.5, +30.4] |
-| stock_vs_fund | bear_swing | 10 | -11.6 | [-46.1, +21.9] | inconclusive | -4.1 | [-25.8, +18.3] |
-| stock_vs_fund | bear_swing | 20 | -5.4 | [-59.7, +58.7] | inconclusive | +17.5 | [-16.7, +52.1] |
-| stock_vs_spy | bull_swing | 5 | -18.4 | [+nan, +nan] | inconclusive | -41.6 | [+nan, +nan] |
-| stock_vs_spy | bull_swing | 10 | -28.0 | [+nan, +nan] | inconclusive | -90.1 | [+nan, +nan] |
-| stock_vs_spy | bull_swing | 20 | -30.4 | [+nan, +nan] | inconclusive | -111.5 | [+nan, +nan] |
-| stock_vs_spy | bull_20d | 5 | -16.3 | [+nan, +nan] | inconclusive | -47.9 | [+nan, +nan] |
-| stock_vs_spy | bull_20d | 10 | -38.0 | [+nan, +nan] | inconclusive | -113.9 | [+nan, +nan] |
-| stock_vs_spy | bull_20d | 20 | -54.9 | [+nan, +nan] | inconclusive | -146.0 | [+nan, +nan] |
-| stock_vs_spy | bear_swing | 5 | +57.8 | [+nan, +nan] | inconclusive | +24.8 | [+nan, +nan] |
-| stock_vs_spy | bear_swing | 10 | +84.5 | [+nan, +nan] | inconclusive | +36.9 | [+nan, +nan] |
-| stock_vs_spy | bear_swing | 20 | +45.3 | [+nan, +nan] | inconclusive | -45.0 | [+nan, +nan] |
+| stock_vs_fund | bull_swing | 5 | -8.9 | [-29.2, +11.3] | +5.7 | [-8.5, +20.6] | inconclusive |
+| stock_vs_fund | bull_swing | 10 | -25.0 | [-53.8, +3.7] | -6.8 | [-47.0, +32.3] | inconclusive |
+| stock_vs_fund | bull_swing | 20 | +50.9 | [+20.9, +94.0] | -9.5 | [-95.9, +52.0] | inconclusive |
+| stock_vs_fund | bull_20d | 5 | -8.0 | [-41.1, +27.4] | +9.5 | [-12.1, +30.2] | inconclusive |
+| stock_vs_fund | bull_20d | 10 | -35.7 | [-63.9, -7.4] | -2.8 | [-36.4, +29.5] | inconclusive |
+| stock_vs_fund | bull_20d | 20 | +40.2 | [-3.0, +88.6] | -3.3 | [-83.4, +63.0] | inconclusive |
+| stock_vs_fund | bear_swing | 5 | -5.4 | [-27.3, +18.6] | +15.3 | [-1.5, +30.4] | inconclusive |
+| stock_vs_fund | bear_swing | 10 | -11.6 | [-46.1, +21.9] | -4.1 | [-25.8, +18.3] | inconclusive |
+| stock_vs_fund | bear_swing | 20 | -5.4 | [-59.7, +58.7] | +17.5 | [-16.7, +52.1] | inconclusive |
+| stock_vs_spy | bull_swing | 5 | -18.4 | [+nan, +nan] | -41.6 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bull_swing | 10 | -28.0 | [+nan, +nan] | -90.1 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bull_swing | 20 | -30.4 | [+nan, +nan] | -111.5 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bull_20d | 5 | -16.3 | [+nan, +nan] | -47.9 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bull_20d | 10 | -38.0 | [+nan, +nan] | -113.9 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bull_20d | 20 | -54.9 | [+nan, +nan] | -146.0 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bear_swing | 5 | +57.8 | [+nan, +nan] | +24.8 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bear_swing | 10 | +84.5 | [+nan, +nan] | +36.9 | [+nan, +nan] | no CI (too few dates) |
+| stock_vs_spy | bear_swing | 20 | +45.3 | [+nan, +nan] | -45.0 | [+nan, +nan] | no CI (too few dates) |
 
 ## Costs (10-day horizon)
 
