@@ -7,8 +7,8 @@ iteration, committed after each.
 | step | what | status |
 |---|---|---|
 | 0 | setup: worktree, 13 ETFs, VIX3M | done 2026-12-07 |
-| 1 | design note (`DESIGN.md`) | next |
-| 2 | data analysis: minimal detector, counts, clustering, regimes | |
+| 1 | design note (`DESIGN.md`) | done 2026-12-07 |
+| 2 | data analysis: minimal detector, counts, clustering, regimes | next |
 | 3 | baseline: forward returns for control and unconditional | |
 | 4 | module `src/signals/smt_divergence/` + tests | |
 | 5 | measure vs control | |
@@ -26,3 +26,8 @@ iteration, committed after each.
   so step 2 reads it instead of computing a new series.
 - Worktree has untracked symlinks: `.env`, `data/raw/market_data.sqlite`,
   `data/derived/analysis.sqlite`. Don't commit them.
+- Step 1: fractal swings (L/R) chosen over the zigzag pivots (fixed
+  confirmation lag). Control = same A lower low where B also broke down;
+  unmatched pairs dropped from both sides. Relative-strength rank computed
+  in-study over the point-in-time universe (stored table misses delisted).
+  Industry → fund mapping still to be written in step 2.
