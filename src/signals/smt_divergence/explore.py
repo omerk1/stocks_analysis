@@ -20,6 +20,7 @@ from src.signals.smt_divergence.detect import SmtParams, detect_pairs, true_rang
 
 RESULTS = Path("docs/features/smt-divergence/results")
 GRID = list(itertools.product([3, 5, 10], [2, 3], [0, 1, 3]))  # L, R, dt
+HORIZONS = (5, 10, 20)
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Family:
     a_close: pd.DataFrame
     a_atr: pd.DataFrame
     member: pd.DataFrame  # wide bool: A counts on this date
+    spy_close: pd.Series | None = None  # for excess returns (stock families)
 
 
 @dataclass
@@ -84,11 +86,11 @@ def build_families(panel: Panel) -> list[Family]:
     have = [s for s in panel.stocks if isinstance(fund.get(s), str) and fund[s] in panel.bars["close"].columns]
     fr = _pair_frames(panel, have, [fund[s] for s in have], have)
     fams.append(Family("stock_vs_fund", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"],
-                       fr["a_close"], fr["a_atr"], smember[have]))
+                       fr["a_close"], fr["a_atr"], smember[have], panel.bars["close"]["SPY"]))
     # stock vs SPY
     fr = _pair_frames(panel, panel.stocks, ["SPY"] * len(panel.stocks), panel.stocks)
     fams.append(Family("stock_vs_spy", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"],
-                       fr["a_close"], fr["a_atr"], smember))
+                       fr["a_close"], fr["a_atr"], smember, panel.bars["close"]["SPY"]))
     return fams
 
 
@@ -121,7 +123,62 @@ def events(fam: Family, params: SmtParams) -> pd.DataFrame:
         (ev["a2"] - close[entry, c]) / atr[s, c])
     ev["bars_t2_to_entry"] = entry - ev["t2"].to_numpy()
     ev["year"] = pd.DatetimeIndex(ev["signal_date"]).year
+    # forward returns from the entry close; NaN when the window runs past
+    # the last loaded bar (DEV_END) -- never filled from later data
+    spy = fam.spy_close.to_numpy() if fam.spy_close is not None else None
+    for h in HORIZONS:
+        end = entry + h
+        inside = end < n
+        endc = np.where(inside, end, 0)
+        r = np.where(inside, close[endc, c] / close[entry, c] - 1, np.nan)
+        ev[f"ret_{h}"] = r
+        ev[f"ret_{h}_atr"] = r / ev["atr_pct"].to_numpy()
+        if spy is not None:
+            rs = np.where(inside, spy[endc] / spy[entry] - 1, np.nan)
+            ev[f"exret_{h}"] = r - rs
+            ev[f"exret_{h}_atr"] = (r - rs) / ev["atr_pct"].to_numpy()
     return ev.reset_index(drop=True)
+
+
+def forward_wide(fam: Family, h: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Unconditional baseline: for every (date t, column) with A a member at
+    t, the return from the close of t+1 (one-bar lag) to t+1+h, raw and in
+    ATR(t) units; and in excess of SPY."""
+    close = fam.a_close
+    entry = close.shift(-1)
+    r = close.shift(-1 - h) / entry - 1
+    atr_pct = fam.a_atr / close
+    mem = fam.member
+    r = r.where(mem)
+    out_atr = r / atr_pct
+    if fam.spy_close is not None:
+        spy = fam.spy_close
+        rs = spy.shift(-1 - h) / spy.shift(-1) - 1
+        ex = r.sub(rs, axis=0)
+        return out_atr, ex.div(atr_pct)
+    return out_atr, None
+
+
+def shape(x: pd.Series, dates: pd.Series) -> dict:
+    """Mean with a date-clustered SE (per-date means, then across dates),
+    plus the descriptive distribution shape (hit rate, win/loss magnitude
+    ratio, skew -- invariant #10: description only)."""
+    x = pd.Series(np.asarray(x, dtype=float))
+    dates = pd.Series(np.asarray(dates))
+    ok = x.notna()
+    x, dates = x[ok], dates[ok]
+    if len(x) == 0:
+        return {"rows": 0, "dates": 0}
+    per_date = x.groupby(dates.to_numpy()).mean()
+    se = per_date.std(ddof=1) / np.sqrt(len(per_date)) if len(per_date) > 1 else np.nan
+    pos, neg = x[x > 0], x[x < 0]
+    return {
+        "rows": f"{len(x):,}", "dates": f"{len(per_date):,}",
+        "mean": f"{x.mean():+.3f}", "date-SE": f"{se:.3f}", "median": f"{x.median():+.3f}",
+        "hit": f"{(x > 0).mean():.1%}",
+        "win/loss": f"{pos.mean() / -neg.mean():.2f}" if len(neg) and len(pos) else "",
+        "skew": f"{x.skew():+.2f}",
+    }
 
 
 def _variant_rows(ev: pd.DataFrame) -> dict[str, pd.DataFrame]:
@@ -257,14 +314,77 @@ def data_analysis() -> str:
     return "\n".join(out)
 
 
+
+def baseline() -> str:
+    panel = load_panel()
+    fams = build_families(panel)
+    default = SmtParams()
+    out = ["# Baseline (exploration step 3)", "",
+           "Exploration only; nothing here is a finding. Forward returns from the close one bar "
+           "after the signal (or after day t for the unconditional rows), over 5/10/20 bars, divided "
+           "by ATR14 as a fraction of price at the signal date: 1.0 = one average daily range. "
+           "`ex` = in excess of SPY over the same window. Mean with a date-clustered SE (per-date "
+           "means, then across dates); hit rate, win/loss and skew are description only. "
+           "Signal dates 2010-01-01 → 2021-12-31; windows that run past 2021-12-31 are dropped, "
+           f"not filled. Default settings L={default.left}, R={default.right}, Δt={default.match_window}.", ""]
+    dev_start = pd.Timestamp(sd.DEV_START)
+    uncond_rows, ctrl_rows, rel_rows = [], [], []
+    for fam in fams:
+        ev = events(fam, default)
+        ctrl = {"bull_swing control": ev[(ev["kind"] == "low") & ~ev["is_smt"]],
+                "bear_swing control": ev[(ev["kind"] == "high") & ~ev["is_smt"]]}
+        for h in HORIZONS:
+            r_atr, ex_atr = forward_wide(fam, h)
+            r_atr = r_atr[r_atr.index >= dev_start]
+            cols = r_atr.columns
+            if fam.name == "index":  # each fund appears once per partner: keep one copy
+                firsts = ~pd.Index([c.split("|")[0] for c in cols]).duplicated()
+                r_atr = r_atr.loc[:, firsts]
+            stacked = r_atr.stack()
+            uncond_rows.append({"family": fam.name, "h": h, "measure": "raw",
+                                **shape(stacked, pd.Series(stacked.index.get_level_values(0)))})
+            if ex_atr is not None:
+                ex_atr = ex_atr[ex_atr.index >= dev_start]
+                st = ex_atr.stack()
+                uncond_rows.append({"family": fam.name, "h": h, "measure": "ex",
+                                    **shape(st, pd.Series(st.index.get_level_values(0)))})
+                same_date_mean = ex_atr.mean(axis=1)
+            for name, sub in ctrl.items():
+                d = sub["signal_date"].reset_index(drop=True)
+                ctrl_rows.append({"family": fam.name, "set": name, "h": h, "measure": "raw",
+                                  **shape(sub[f"ret_{h}_atr"].reset_index(drop=True), d)})
+                if ex_atr is not None:
+                    x = sub[f"exret_{h}_atr"].reset_index(drop=True)
+                    ctrl_rows.append({"family": fam.name, "set": name, "h": h, "measure": "ex",
+                                      **shape(x, d)})
+                    rel = x - same_date_mean.reindex(pd.DatetimeIndex(d)).to_numpy()
+                    rel_rows.append({"family": fam.name, "set": name, "h": h, **shape(rel, d)})
+    out += ["## Unconditional: every member-day", "",
+            "Index family: each of the 7 funds once (not once per partner).", "",
+            _md_table(pd.DataFrame(uncond_rows)), "",
+            "## Control events: A made the lower low (higher high) and B confirmed", "",
+            "These are the comparison set for step 5. Bear rows are long returns: a bearish "
+            "signal 'works' if these are negative.", "",
+            _md_table(pd.DataFrame(ctrl_rows)), "",
+            "## Control events minus the same-date average of all members (stock families, ex, ATR)", "",
+            "How a confirmed lower low compares with an ordinary stock on the same day: the "
+            "short-term-reversal baseline the SMT events must beat in step 5.", "",
+            _md_table(pd.DataFrame(rel_rows)), ""]
+    return "\n".join(out)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["data-analysis"])
+    ap.add_argument("command", choices=["data-analysis", "baseline"])
     args = ap.parse_args()
     RESULTS.mkdir(parents=True, exist_ok=True)
     if args.command == "data-analysis":
         text = data_analysis()
         (RESULTS / "data_analysis.md").write_text(text + "\n")
+        print(text)
+    elif args.command == "baseline":
+        text = baseline()
+        (RESULTS / "baseline.md").write_text(text + "\n")
         print(text)
 
 

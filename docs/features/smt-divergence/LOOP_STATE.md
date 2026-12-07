@@ -9,8 +9,8 @@ iteration, committed after each.
 | 0 | setup: worktree, 13 ETFs, VIX3M | done 2026-12-07 |
 | 1 | design note (`DESIGN.md`) | done 2026-12-07 |
 | 2 | data analysis: minimal detector, counts, clustering, regimes | done 2026-12-07 |
-| 3 | baseline: forward returns for control and unconditional | next |
-| 4 | module `src/signals/smt_divergence/` + tests | |
+| 3 | baseline: forward returns for control and unconditional | done 2026-12-07 |
+| 4 | module `src/signals/smt_divergence/` + tests | next |
 | 5 | measure vs control | |
 | 6 | one error-analysis pass over the fixed grid | |
 | 7 | logs, findings, draft pre-registration, review, done.md, PR | |
@@ -44,3 +44,6 @@ iteration, committed after each.
     only be described.
   - Main family for steps 3–5: stock vs fund (most distinct dates).
   - `bull_20d` ≈ 90% of `bull_swing`; report it, don't lean on it.
+- Step 3: `explore.py baseline` (~40 s), `results/baseline.md`. Control ≈
+  same-date average (no reversal edge to net out). Step 5 should also give
+  the delta in bps (ATR × median atr_pct) to read against the ±20 bps band.
