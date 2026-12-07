@@ -1,0 +1,67 @@
+# SMT divergence study: overnight loop state
+
+Exploration only: nothing here is a finding. Daily bars, development window
+2010-01-01 → 2021-12-31; nothing after 2021 is read. One step per loop
+iteration, committed after each.
+
+| step | what | status |
+|---|---|---|
+| 0 | setup: worktree, 13 ETFs, VIX3M | done 2026-12-07 |
+| 1 | design note (`DESIGN.md`) | done 2026-12-07 |
+| 2 | data analysis: minimal detector, counts, clustering, regimes | done 2026-12-07 |
+| 3 | baseline: forward returns for control and unconditional | done 2026-12-07 |
+| 4 | module `src/signals/smt_divergence/` + tests | done 2026-12-07 |
+| 5 | measure vs control | done 2026-12-07 |
+| 6 | one error-analysis pass over the fixed grid | done 2026-12-07 |
+| 7 | logs, findings, draft pre-registration, review, done.md, PR | done 2026-12-07 (PR) |
+
+## Notes
+
+- Step 0: ETFs logged in `docs/backfills.md`. VIX3M = FRED `VXVCLS`, added to
+  `fred_client.CURATED_SERIES` / `SAME_DAY_PUBLISHED_SERIES` (code change →
+  done.md entry at the end). Decided: skip VIX9D/VVIX/SKEW (one context
+  variable keeps the number of looks down).
+- Breadth already exists: `data/derived/analysis.sqlite` table `breadth`
+  (pct_above_sma50/200, n_advancing/declining, ad_ratio, per index slice),
+  so step 2 reads it instead of computing a new series.
+- Worktree has untracked symlinks: `.env`, `data/raw/market_data.sqlite`,
+  `data/derived/analysis.sqlite`. Don't commit them.
+- Step 1: fractal swings (L/R) chosen over the zigzag pivots (fixed
+  confirmation lag). Control = same A lower low where B also broke down;
+  unmatched pairs dropped from both sides. Relative-strength rank computed
+  in-study over the point-in-time universe (stored table misses delisted).
+  Industry → fund mapping still to be written in step 2.
+- Step 2: minimal detector `src/signals/smt_divergence/detect.py` (vectorised,
+  signal = max(t2, t'2) + R so a later B swing never leaks), loader `data.py`,
+  runs in `explore.py data-analysis` (~2 min). Results in
+  `results/data_analysis.md`, one line in `EXPLORATION_LOG.md`. Things for
+  later steps:
+  - Universe gap: ~473 members/day with bars against ~600 expected. Delisted
+    names without Tiingo bars are missing (the same gap the divergence study
+    logged). Report as a limit; not fixable tonight.
+  - Event and control live in different regimes (SMT rare in sell-offs), so
+    the stock comparison must be same-date (C1) at minimum. Index pairs can
+    only be described.
+  - Main family for steps 3–5: stock vs fund (most distinct dates).
+  - `bull_20d` ≈ 90% of `bull_swing`; report it, don't lean on it.
+- Step 3: `explore.py baseline` (~40 s), `results/baseline.md`. Control ≈
+  same-date average (no reversal edge to net out). Step 5 should also give
+  the delta in bps (ATR × median atr_pct) to read against the ±20 bps band.
+- Step 4: one-bar lag moved into `outcomes.py` (the only place it's
+  applied); `tests/test_smt_divergence_detect.py`, 21 tests: swing timing,
+  flat bottoms, NaN windows, SMT vs control, signal = max(t2, t'2) + R,
+  bearish mirror, max gap, 20-day flag, tie-breaking, a truncation
+  look-ahead test, ATR NaN, the loader's 2021-12-31 cap, entry lag and NaN
+  past the last bar. Baseline rerun after the refactor: results identical.
+- Step 5: `compare.py` (stratified matched delta + pooled delta, 20-day block
+  bootstrap over dates; 4 tests), `explore.py measure` (~40 s),
+  `results/measurement.md`. Null across the board, inconclusive by the
+  three-verdict rule. Added C2r (date × RS third) after the first run for a
+  structural reason (sector match ≈ same fund), disclosed in the results
+  header. Step 6 should use C2r, stock vs fund, bull_swing, 5 and 10 days,
+  as its plateau read.
+- Step 6: `explore.py grid` (~70 s), `results/grid.md`. No plateau; the
+  L=10 corner (both directions underperform) is a lead at most. Step 7:
+  findings summary should say "inconclusive, no pre-registration warranted
+  for the SMT reading"; the L=10 "diverged stock lags" lead could be a
+  separate, later idea (owner's call), not part of this PR.
