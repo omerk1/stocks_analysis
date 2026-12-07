@@ -230,7 +230,7 @@ def test_matched_delta_removes_date_effect():
         n_ev = 9 if d % 2 else 1
         rows += [(level + 0.5, True, d)] * n_ev + [(level, False, d)] * 5
     y, e, d = map(np.array, zip(*rows))
-    res = matched_delta(y.astype(float), e, d, d, n_boot=200)
+    res = matched_delta(y.astype(float), e, d, d, n_boot=200, block=10)
     assert res.estimate == pytest.approx(0.5)
     assert res.lo == pytest.approx(0.5) and res.hi == pytest.approx(0.5)
     assert res.coverage == 1.0 and res.n_dates == 100
@@ -271,3 +271,33 @@ def test_pooled_delta_is_plain_difference():
     res = pooled_delta(y, e, d, n_boot=50)
     assert res.estimate == pytest.approx(3.0 - 1.0)
     assert res.n_events == 2 and res.n_dates == 2
+
+
+def test_delisted_stock_exits_at_last_close():
+    # bars end at row 6 (delisted); a 5-bar window from entry row 4 must use
+    # the last close, not turn NaN and drop out
+    close = np.array([[10.0], [10.0], [10.0], [10.0], [8.0], [6.0], [4.0], [np.nan], [np.nan], [np.nan], [np.nan], [np.nan]])
+    r, _ = event_forward_returns(close, np.array([3]), np.array([0]), 5)
+    assert r[0] == pytest.approx(4.0 / 8.0 - 1)
+    wide, _ = wide_forward_returns(pd.DataFrame(close), 5)
+    assert wide.iloc[3, 0] == pytest.approx(4.0 / 8.0 - 1)
+    # no entry after the last bar: a stock already gone can't be bought
+    r, _ = event_forward_returns(close, np.array([6]), np.array([0]), 3)
+    assert np.isnan(r[0])
+
+
+def test_matched_delta_events_without_controls_is_empty_not_error():
+    from src.signals.smt_divergence.compare import matched_delta
+    res = matched_delta(np.array([1.0, 2.0]), np.array([True, True]), np.array([0, 1]), np.array([0, 1]))
+    assert np.isnan(res.estimate) and res.n_events == 0
+
+
+def test_too_few_blocks_gives_no_ci():
+    from src.signals.smt_divergence.compare import pooled_delta
+    rng = np.random.default_rng(0)
+    d = np.repeat(np.arange(60), 4)  # 60 dates -> 2 blocks of 40
+    e = np.tile([True, False, False, False], 60)
+    y = rng.normal(0, 1, len(d))
+    for res in (matched_delta(y, e, d, d), pooled_delta(y, e, d)):
+        assert not np.isnan(res.estimate)
+        assert np.isnan(res.lo) and np.isnan(res.hi)

@@ -6,10 +6,11 @@ holds at least one event and one control, take mean(event) - mean(control);
 average those differences weighted by the stratum's event count. Events in
 strata without a control drop out, and the share kept is reported.
 
-The CI is a moving-block bootstrap over dates: strata are grouped by date,
-dates are cut into consecutive blocks (default 20 trading days, at least
-twice the longest horizon, so overlapping forward windows stay together),
-and blocks are resampled with replacement.
+The CI is a block bootstrap over dates: strata are grouped by date, the
+dates that hold events are cut into fixed, non-overlapping blocks of 40
+consecutive event dates (each block spans at least 40 trading days, twice
+the longest 20-day horizon, so overlapping forward windows mostly stay in
+one block), and blocks are resampled with replacement.
 """
 
 from __future__ import annotations
@@ -18,6 +19,11 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+
+# Fewer blocks than this and the bootstrap has too few pieces to resample:
+# the CI collapses toward the point estimate and looks falsely tight. Such
+# cells report no CI (NaN) instead (about 200 event dates at 40 per block).
+MIN_BLOCKS = 5
 
 
 @dataclass(frozen=True)
@@ -32,14 +38,16 @@ class Delta:
 
 def matched_delta(
     y: np.ndarray, is_event: np.ndarray, stratum: np.ndarray, date: np.ndarray,
-    n_boot: int = 2000, block: int = 20, seed: int = 0,
+    n_boot: int = 2000, block: int = 40, seed: int = 0,
 ) -> Delta:
     df = pd.DataFrame({"y": y, "e": is_event.astype(bool), "s": stratum, "d": date})
     df = df[df["y"].notna()]
     n_all_events = int(df["e"].sum())
+    if n_all_events == 0 or n_all_events == len(df):  # no events, or no controls
+        return Delta(np.nan, np.nan, np.nan, 0, 0, 0.0)
     g = df.groupby(["s", "e"])["y"].agg(["sum", "count"]).unstack("e")
     g = g.dropna()
-    if g.empty or n_all_events == 0:
+    if g.empty:
         return Delta(np.nan, np.nan, np.nan, 0, 0, 0.0)
     n_ev = g[("count", True)]
     diff = g[("sum", True)] / n_ev - g[("sum", False)] / g[("count", False)]
@@ -54,10 +62,13 @@ def matched_delta(
     starts = np.arange(0, n, block)
     blk_num = np.add.reduceat(num, starts)
     blk_den = np.add.reduceat(den, starts)
-    rng = np.random.default_rng(seed)
-    pick = rng.integers(0, len(starts), size=(n_boot, len(starts)))
-    boots = blk_num[pick].sum(axis=1) / blk_den[pick].sum(axis=1)
-    lo, hi = np.percentile(boots, [2.5, 97.5])
+    if len(starts) < MIN_BLOCKS:
+        lo = hi = np.nan
+    else:
+        rng = np.random.default_rng(seed)
+        pick = rng.integers(0, len(starts), size=(n_boot, len(starts)))
+        boots = blk_num[pick].sum(axis=1) / blk_den[pick].sum(axis=1)
+        lo, hi = np.percentile(boots, [2.5, 97.5])
     kept_events = df[df["e"] & df["s"].isin(g.index)]
     return Delta(float(est), float(lo), float(hi), int(n_ev.sum()), int(kept_events["d"].nunique()),
                  float(n_ev.sum() / n_all_events))
@@ -65,7 +76,7 @@ def matched_delta(
 
 def pooled_delta(
     y: np.ndarray, is_event: np.ndarray, date: np.ndarray,
-    n_boot: int = 2000, block: int = 20, seed: int = 0,
+    n_boot: int = 2000, block: int = 40, seed: int = 0,
 ) -> Delta:
     """mean(event) - mean(control) with no matching, same block bootstrap
     over dates. The first rung before date matching."""
@@ -81,11 +92,14 @@ def pooled_delta(
     est = per[:, 0].sum() / per[:, 2].sum() - per[:, 1].sum() / per[:, 3].sum()
     starts = np.arange(0, len(per), block)
     blk = np.add.reduceat(per, starts, axis=0)
-    rng = np.random.default_rng(seed)
-    pick = rng.integers(0, len(starts), size=(n_boot, len(starts)))
-    s = blk[pick].sum(axis=1)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        boots = s[:, 0] / s[:, 2] - s[:, 1] / s[:, 3]
-    lo, hi = np.nanpercentile(boots, [2.5, 97.5])
+    if len(starts) < MIN_BLOCKS:
+        lo = hi = np.nan
+    else:
+        rng = np.random.default_rng(seed)
+        pick = rng.integers(0, len(starts), size=(n_boot, len(starts)))
+        s = blk[pick].sum(axis=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            boots = s[:, 0] / s[:, 2] - s[:, 1] / s[:, 3]
+        lo, hi = np.nanpercentile(boots, [2.5, 97.5])
     n_ev = int(df["e"].sum())
     return Delta(float(est), float(lo), float(hi), n_ev, int(df.loc[df["e"], "d"].nunique()), 1.0)

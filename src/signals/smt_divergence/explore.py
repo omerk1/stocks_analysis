@@ -248,7 +248,8 @@ def data_analysis() -> str:
     for name, ev in all_ev.items():
         sub = ev[ev["kind"] == "low"].copy()
         c = ctx.reindex(pd.DatetimeIndex(sub["signal_date"]))
-        sub["panic"] = (c["vix_ratio"].to_numpy() > 1)
+        vr = c["vix_ratio"].to_numpy()
+        sub["panic"] = np.where(np.isnan(vr), None, vr > 1)  # missing stays missing (dropped by groupby)
         sub["breadth"] = pd.cut(c["pct_above_sma50"].to_numpy(), [-1, 1 / 3, 2 / 3, 2],
                                 labels=["low", "mid", "high"])
         sub["era"] = pd.cut(sub["year"], [2009, 2013, 2017, 2021], labels=["2010-13", "2014-17", "2018-21"])
@@ -427,8 +428,8 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
                         "C2r dates": f"{c3.n_dates:,}", "C2r matched": f"{c3.coverage:.0%}"}
                 rows.append(line)
                 n_smt = int(e.sum())
-                verdict = ("dead" if (-BAND_BPS < c2b.lo and c2b.hi < BAND_BPS) else
-                           "alive" if (c2b.lo > COST_BPS or c2b.hi < -COST_BPS) else
+                verdict = ("alive" if (c2b.lo > COST_BPS or c2b.hi < -COST_BPS) else
+                           "dead" if (-BAND_BPS < c2b.lo and c2b.hi < BAND_BPS) else
                            "excludes 0, below cost" if (c2b.lo > 0 or c2b.hi < 0) else "inconclusive")
                 raw_rows.append({"family": fam.name, "variant": vname, "h": h,
                                  "C2 delta (bps)": f"{c2b.estimate:+.1f}",
@@ -437,10 +438,13 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
                                  "C2r delta (bps)": f"{c3b.estimate:+.1f}",
                                  "C2r 95% CI (bps)": f"[{c3b.lo:+.1f}, {c3b.hi:+.1f}]"})
                 if h == 10:
+                    # in the signal's own direction: a bear signal is a short, so its gain is -delta
+                    sgn = -1.0 if vname.startswith("bear") else 1.0
+                    lo_dir, hi_dir = sorted((sgn * c3b.lo, sgn * c3b.hi))
                     cost_rows.append({"family": fam.name, "variant": vname, "signals/yr": f"{n_smt / 12:,.0f}",
                                       "cost/trade (bps)": COST_BPS,
-                                      "C2 at CI low (bps, net)": f"{c2b.lo - COST_BPS:+.1f}",
-                                      "C2 at CI high (bps, net)": f"{c2b.hi - COST_BPS:+.1f}"})
+                                      "net at CI low (bps)": f"{lo_dir - COST_BPS:+.1f}",
+                                      "net at CI high (bps)": f"{hi_dir - COST_BPS:+.1f}"})
                     sm = vdf[e]
                     shape_rows.append({"family": fam.name, "variant": vname, "set": "smt",
                                        **shape(sm["exret_10_atr"], sm["signal_date"])})
@@ -450,14 +454,15 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
                 if context and h == 10 and vname == "bull_swing":
                     cx = panel.context.reindex(pd.DatetimeIndex(d))
                     splits = {
-                        "panic (VIX/VIX3M>1)": np.where(cx["vix_ratio"].to_numpy() > 1, "yes", "no"),
+                        "panic (VIX/VIX3M>1)": np.where(np.isnan(cx["vix_ratio"].to_numpy()), "nan",
+                                                        np.where(cx["vix_ratio"].to_numpy() > 1, "yes", "no")),
                         "breadth third": pd.cut(cx["pct_above_sma50"].to_numpy(), [-1, 1/3, 2/3, 2],
                                                 labels=["low", "mid", "high"]).astype(str),
                         "era": pd.cut(vdf["year"], [2009, 2013, 2017, 2021],
                                       labels=["2010-13", "2014-17", "2018-21"]).astype(str).to_numpy(),
                     }
                     for sname, lab in splits.items():
-                        for val in sorted(set(lab)):
+                        for val in sorted(set(lab) - {"nan"}):  # missing context is left out, not "no"
                             m = lab == val
                             res = matched_delta(y[m], e[m], d[m].astype("datetime64[D]").astype(np.int64), d[m])
                             ctx_rows.append({"family": fam.name, "split": sname, "value": val, **_fmt(res)})
@@ -467,7 +472,7 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
             "SMT events minus control events (A's same lower low, B also broke down). "
             "**Pooled** = no matching (regimes differ, see data analysis); **C1** = within the same "
             "signal date; **C2** = within date × relative-strength third × sector (the headline). "
-            "95% CIs: 20-day block bootstrap over dates, 2,000 draws. Dates = distinct signal dates of "
+            "95% CIs: bootstrap over dates in blocks of 40 consecutive event dates, 2,000 draws. Dates = distinct signal dates of "
             "the matched events (effective N). "
             f"Settings L={params.left}, R={params.right}, Δt={params.match_window}. 2010–2021 only.", "",
             "**C2r** (date × relative-strength third, no sector) was added after the first run, for a "
@@ -483,7 +488,9 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
             "Bear rows: a working bearish signal is negative.", "",
             _md_table(pd.DataFrame(raw_rows)), "",
             "## Costs (10-day horizon)", "",
-            f"Annual drag if every SMT signal were traded = signals/yr × {COST_BPS} bps.", "",
+            f"Annual drag if every SMT signal were traded = signals/yr × {COST_BPS} bps. Net = the C2r "
+            "(date × relative strength) delta's CI ends in the signal's own direction (bear rows as a short, so −delta) minus "
+            "the cost per trade.", "",
             _md_table(pd.DataFrame(cost_rows)), "",
             "## Distribution shape, 10-day excess return in ATR (description only)", "",
             _md_table(pd.DataFrame(shape_rows)), ""]
@@ -536,7 +543,7 @@ def grid() -> str:
            "Exploration only; nothing here is a finding. Stock vs industry/sector fund, delta = SMT "
            "events minus control in **bps** of 5- and 10-day return in excess of SPY, matched within "
            "date × relative-strength third (C2r, see measurement.md for why not sector), 95% CI by "
-           "20-day block bootstrap over dates. Bear: a working signal is negative. The grid was fixed "
+           "bootstrap over dates in blocks of 40 consecutive event dates. Bear: a working signal is negative. The grid was fixed "
            "before any result (DESIGN.md); the question is whether neighbouring settings agree, not "
            "which one is best. Dates = distinct signal dates of matched events at 10 days.", "",
            _md_table(pd.DataFrame(rows)), ""]

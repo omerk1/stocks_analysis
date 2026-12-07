@@ -13,7 +13,7 @@ iteration, committed after each.
 | 4 | module `src/signals/smt_divergence/` + tests | done 2026-12-07 |
 | 5 | measure vs control | done 2026-12-07 |
 | 6 | one error-analysis pass over the fixed grid | done 2026-12-07 |
-| 7 | logs, findings, draft pre-registration, review, done.md, PR | next |
+| 7 | logs, findings, draft pre-registration, review, done.md, PR | in progress |
 
 ## Notes
 
