@@ -854,6 +854,38 @@ Build order, one PR each, each with its own tests:
        new picks' beta ≤ the frozen picks' + 0.05 and ATR / close ≤ the frozen picks' ×
        1.10 (a gain bought with beta or volatility doesn't count); and at no horizon does
        that CI sit wholly below zero. The rule's own readout decides nothing.
+     - **Checks before the run:** the side cache has the frozen cache's rows exactly
+       (1,368,478, 641 tickers; `sector_rel_ret_5` missing on 0.2%). Gates 1–4 pass with
+       the three registered; the leakage gate on real bars passes for the three (no leak,
+       canaries caught; the full `run-gates --smoke-db` stops earlier, in the
+       company-financials canary, on a date-unit mismatch under pandas 3, unrelated to
+       these columns). Same-ticker vendor check: pass, AUC 0.512.
+     - **Result (2026-12-08): not carried forward.** 18 rows under `reversal` in
+       `TRIALS.csv` (run from 180af57, 2026-12-07 23:43 to 2026-12-08 08:45); 2,001
+       pooled dates per horizon, none left out.
+
+       | H | new − frozen | new − market | frozen − market | rule − market |
+       |---|---|---|---|---|
+       | 21 | +0.004% [−0.030, +0.040], 4 of 8 years | +0.10% [−0.08, +0.28] | +0.10% [−0.08, +0.27] | −0.08% [−0.30, +0.16], 0 of 9 cells |
+       | 63 | +0.003% [−0.035, +0.041], 4 of 8 years | +0.38% [−0.10, +0.88] | +0.38% [−0.12, +0.89] | +0.18% [−0.24, +0.64] |
+
+       | H | beta: new / frozen / rule | ATR / close: new / frozen / rule / market | repeat share: new / frozen / rule |
+       |---|---|---|---|
+       | 21 | 0.92 / 0.92 / 1.15 | 2.33% / 2.35% / 2.79% / 2.39% | 63% / 65% / 53% |
+       | 63 | 0.82 / 0.82 / 1.19 | 2.37% / 2.37% / 2.78% / 2.39% | 70% / 71% / 54% |
+
+       Adding the three changes nothing the scorecard can see: the picks overlap the
+       frozen model's 75% (H21) and 79% (H63), about refit noise, and new − frozen is
+       under half a basis point with a 99% CI of about ±4 bps, inside the ±10 bps band at
+       both horizons, so a gain that size is ruled out here, not just unseen. The tree
+       model already has the 1-month reversal and the distance from the 50-day average,
+       and the 5-day forms add nothing past them. The rule on its own loses at H21 (all 9
+       cells negative) and its H63 gain comes with beta 1.19 and the most volatile picks
+       (2020 alone +1.0%), the beta tilt the last round warned about, so it isn't an
+       edge either. It also turns over most: about half its picks change each day. Trades
+       per year × cost is the same for every side (about 5,000 × 10 bps), so the cost
+       doesn't separate them; at 25 bps the ordering holds. Readout:
+       `data/models/reversal_close.{log,json}`.
    - **Step 3:**
      divergences, patterns and the rest. Divergence features must follow the four
      divergence-feature constraints in `LRP.md` §2.4 (Done #107); read them there, not
