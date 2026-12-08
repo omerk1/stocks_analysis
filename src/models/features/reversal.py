@@ -44,8 +44,8 @@ def panel_features(bars: pd.DataFrame, ctx: PanelContext) -> pd.DataFrame:
     # noise from a later split or dividend would otherwise break the tie in the rank.
     mom = bars.groupby("ticker", sort=False)["close"].transform(
         lambda s: s / s.shift(WINDOW) - 1).round(PCTILE_DECIMALS)
-    atr = bars.groupby("ticker", sort=False, group_keys=False)[["high", "low", "close"]].apply(
-        lambda g: indicators.atr(g, ATR_PERIOD))
+    # concat, not groupby.apply: with one ticker, apply returns a frame, not a series
+    atr = pd.concat([indicators.atr(g, ATR_PERIOD) for _, g in bars.groupby("ticker", sort=False)])
     atr_pct = (atr.reindex(bars.index) / bars["close"]).where(lambda a: a > 0)
     mom = mom.where(stock)
     ret_atr = mom / atr_pct

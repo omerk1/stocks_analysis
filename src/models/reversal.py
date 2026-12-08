@@ -77,6 +77,8 @@ def join_reversal(features: pd.DataFrame, reversal_dir: Path) -> pd.DataFrame:
         if m.get(key) != rm.get(key):
             raise ValueError(f"the reversal cache's {key} ({rm.get(key)}) isn't the feature cache's ({m.get(key)})")
     keys = ["ticker", "date"]
+    if already := [c for c in COLUMNS if c in features.columns]:
+        raise ValueError(f"the feature cache already holds {already}: join the reversal cache to one without them")
     if not features[keys].reset_index(drop=True).equals(rev[keys].reset_index(drop=True)):
         raise ValueError(f"the reversal cache's rows ({len(rev)}) aren't the feature cache's ({len(features)})")
     out = pd.concat([features.reset_index(drop=True), rev[list(COLUMNS)].reset_index(drop=True)], axis=1)

@@ -40,6 +40,14 @@ def test_five_day_return_its_atr_units_and_the_sector_mean():
     assert f.loc["SPY"][list(F.COLUMNS)].isna().all().all()
 
 
+def test_one_ticker_alone_gets_the_same_values_as_in_a_panel():
+    n = 30
+    bars = _bars({"A": list(np.linspace(100, 129, n)), "B": list(np.linspace(60, 70, n))})
+    both = F.panel_features(bars, PanelContext()).query("ticker == 'A'").reset_index(drop=True)
+    alone = F.panel_features(bars[bars["ticker"] == "A"], PanelContext()).reset_index(drop=True)
+    pd.testing.assert_series_equal(alone["ret_5_atr"], both["ret_5_atr"])
+
+
 def test_undefined_during_warmup_and_off_membership():
     n = 30
     bars = _bars({"A": list(np.linspace(100, 129, n)), "B": list(np.linspace(60, 70, n))})
@@ -142,6 +150,8 @@ def test_join_refuses_another_cache(tmp_path):
     out = reversal.join_reversal(base, tmp_path)
     assert list(out.columns) == ["ticker", "date", "x", *reversal.COLUMNS]
     assert out.attrs["manifest"]["created"] == "base" and out.attrs["reversal_manifest"]["created"] == "rev"
+    with pytest.raises(ValueError, match="already holds"):
+        reversal.join_reversal(out, tmp_path)
     with pytest.raises(ValueError, match="rows"):
         reversal.join_reversal(base.iloc[:1].copy().__finalize__(base), tmp_path)
     (tmp_path / "model_features.json").write_text(json.dumps({**manifest, "end": "2021-12-31"}))
