@@ -40,8 +40,14 @@ Commands:
                   the 24 frozen columns and B4's 5, against the frozen model's
                   archived dev-window predictions; one TRIALS.csv row per cell.
   close-excess-target  Its readouts pooled per horizon. Read-only.
+  run-reversal    Short-term reversal (`reversal.py`, Track A): the 24 frozen
+                  columns plus three 5-day reversal columns (their own cache,
+                  `build-features --group reversal`) refitted, and the
+                  biggest-weekly-losers rule, against the frozen model's
+                  archived dev-window predictions; one TRIALS.csv row per cell.
+  close-reversal  Its readouts pooled per horizon. Read-only.
 
-Only run-experiment, run-scorecard, rescore-scorecard and run-excess-target are trials: the other commands write
+Only run-experiment, run-scorecard, rescore-scorecard, run-excess-target and run-reversal are trials: the other commands write
 nothing to TRIALS.csv.
 
 build-features, build-labels, build-levels and vendor-check take `--open-holdout`: an
@@ -273,12 +279,28 @@ def scorecard_specs(experiment_id: str):
     return specs
 
 
+def group_specs(scorecard: str | None, group: str | None):
+    """The specs of `--scorecard` or `--group` (one registry group, e.g. a
+    side cache joined to another, `reversal.join_reversal`); None: every
+    registered model column."""
+    from src.models.features import registry
+    if scorecard and group:
+        raise SystemExit("--scorecard and --group are exclusive")
+    if group:
+        specs = registry.model_specs(group)
+        if not specs:
+            raise SystemExit(f"no registered model columns in group {group!r}")
+        return specs
+    return scorecard_specs(scorecard) if scorecard else None
+
+
 def build_features(db_path: Path, out: Path, start: str, end: str, indices: tuple[str, ...],
-                   levels: Path | None, workers: int, scorecard: str | None = None, open_holdout: bool = False) -> int:
+                   levels: Path | None, workers: int, scorecard: str | None = None, open_holdout: bool = False,
+                   group: str | None = None) -> int:
     from src.models import dataset
     from src.models.features import cache, registry
     _check_open_end(end, open_holdout)
-    specs = scorecard_specs(scorecard) if scorecard else None
+    specs = group_specs(scorecard, group)
     with_levels = bool(cache.level_specs(specs if specs is not None else registry.model_specs()))
     if levels is None:
         if open_holdout and with_levels:
@@ -303,7 +325,7 @@ def build_features(db_path: Path, out: Path, start: str, end: str, indices: tupl
 
 
 def vendor_check(db_path: Path, features_dir: Path | None, start: str, end: str, open_holdout: bool = False,
-                 scorecard: str | None = None) -> int:
+                 scorecard: str | None = None, group: str | None = None) -> int:
     """With `features_dir`: the delisted-vs-live read-outs on that feature
     cache (descriptive). Always: the same-ticker gate over [start, end] -- the
     exit code is the gate's, with or without `features_dir`. `open_holdout`
@@ -315,7 +337,7 @@ def vendor_check(db_path: Path, features_dir: Path | None, start: str, end: str,
     warnings.filterwarnings("ignore")
     _check_open_end(end, open_holdout)
     dataset.check_holdout(end, open_holdout)
-    specs = scorecard_specs(scorecard) if scorecard else None
+    specs = group_specs(scorecard, group)
     if scorecard:
         from src.models import trading
         sc = trading.PREREGISTERED[scorecard]
@@ -645,6 +667,59 @@ def close_excess_target(features_dir: Path, labels_dir: Path, frozen_artifacts: 
     return 0
 
 
+def run_reversal(features_dir: Path, reversal_dir: Path, labels_dir: Path, frozen_artifacts: Path,
+                 horizons: tuple[int, ...]) -> int:
+    from src.models import reversal, trial_log
+    from src.models.features import cache
+    warnings.filterwarnings("ignore")
+    if trial_log.git_dirty() is not False:
+        raise SystemExit("uncommitted or untracked files (git status): commit them, or keep caches under data/models/")
+    features = reversal.join_reversal(cache.read_feature_cache(features_dir), reversal_dir)
+    for h in dict.fromkeys(horizons):
+        for r in reversal.run_horizon(h, features, labels_dir, frozen_artifacts):
+            print(f"{r['trial_id']}: {reversal.outcome(r, r['cell'])}", flush=True)
+    return 0
+
+
+def close_reversal(features_dir: Path, reversal_dir: Path, labels_dir: Path, frozen_artifacts: Path,
+                   horizons: tuple[int, ...], out: Path | None) -> int:
+    import json
+
+    from src.models import reversal, trading
+    from src.models.features import cache
+    warnings.filterwarnings("ignore")
+    features = reversal.join_reversal(cache.read_feature_cache(features_dir), reversal_dir)
+    r = reversal.close(features, labels_dir, frozen_artifacts, tuple(dict.fromkeys(horizons)))
+    if out is not None:
+        out.write_text(json.dumps(r, indent=1, default=str))
+    print(f"{r['experiment_id']} (Track A, no verdict): top-{r['k']}, each trading side net of {r['cost_bps']} bps, "
+          f"the market at none, pooled over each horizon's cells, {_level(r['ci'])} CI, {r['n_boot']} draws")
+    for h, x in r["horizons"].items():
+        if "missing_cells" in x:
+            print(f"  H{h}: cells not run: {x['missing_cells']}")
+            continue
+        print(f"  H{h}:")
+        for name, p in x["pairs"].items():
+            print(f"    {name.replace('_vs_', ' - ')}: {p['point_estimate']:+.4%} [{p['ci_low']:+.4%}, "
+                  f"{p['ci_high']:+.4%}], n_dates {p['n_dates']} ({p['dates_missing_a_cell']} left out), "
+                  f"positive in {p['years_positive']} years of {trading.MIN_YEAR_DATES}+ dates, "
+                  f"cells positive {p['cells_positive']}/{len(p['by_cell'])}")
+            print("      by year: " + ", ".join(f"{y} {v:+.3%}" for y, v in p["by_year"].items()))
+            print("      by cell: " + ", ".join(f"{c} {v:+.3%}" for c, v in p["by_cell"].items()))
+        for s, v in x["sides"].items():
+            line = f"    {s}: ATR/close {v['atr_pct']:.2%}, beta {v['beta']:.2f}"
+            if "trades_per_year" in v:
+                line += (f", repeat share {v['repeat_share']:.1%}, trades/yr {v['trades_per_year']:.0f} "
+                         f"(x {r['cost_bps']} bps = {v['trades_per_year'] * r['cost_bps'] / 1e4:.1%}), expectancy "
+                         + ", ".join(f"{e:+.3%} at {c} bps" for c, e in v["expectancy"].items()))
+            print(line)
+        print(f"    overlap new / frozen picks: {x['overlap_new_frozen']:.1%}; rule / new: {x['overlap_rule_new']:.1%}")
+    cf = r["carry_forward"]
+    print(f"  carry forward (rule fixed before the run): {cf['met']}" +
+          "".join(f"\n    H{h}: {v}" for h, v in cf.get("by_horizon", {}).items()) + (f" ({cf['why']})" if "why" in cf else ""))
+    return 0
+
+
 def close_experiment(experiment_id: str) -> int:
     from src.models import ablation, trial_log
     exp = ablation.PREREGISTERED[experiment_id]
@@ -677,6 +752,8 @@ def main(argv: list[str] | None = None) -> int:
     feat.add_argument("--workers", type=int, default=1, help="processes for the level columns")
     feat.add_argument("--scorecard", default=None,
                       help="only this pre-registered scorecard's columns (trading.PREREGISTERED, e.g. HT1)")
+    feat.add_argument("--group", default=None,
+                      help="only this registry group's columns (e.g. reversal, joined to another cache)")
     feat.add_argument("--open-holdout", action="store_true", help=OPEN_HOLDOUT_HELP)
     stamp = sub.add_parser("restamp-levels", help="re-key the level cache's files after a code change known not "
                            "to change any snapshot (recompute a sample and compare first)")
@@ -705,6 +782,7 @@ def main(argv: list[str] | None = None) -> int:
     vend.add_argument("--scorecard", default=None,
                       help="only this pre-registered scorecard's columns, in the read-outs and the gate (e.g. HT1, "
                            "for a cache built with build-features --scorecard)")
+    vend.add_argument("--group", default=None, help="only this registry group's columns (a build-features --group cache)")
     lab = sub.add_parser("build-labels", help="build the barrier-label cache")
     lab.add_argument("--db", type=Path, required=True, help="market-data SQLite path (opened read-only)")
     lab.add_argument("--out", type=Path, default=None, help=f"default {LABELS_OUT}; required with --open-holdout")
@@ -769,6 +847,18 @@ def main(argv: list[str] | None = None) -> int:
                         help="where the frozen model's dev-window trial directories are")
         p_.add_argument("--horizons", nargs="+", type=int, default=[21, 63])
     clexc.add_argument("--out", type=Path, default=None, help="also write the readout as JSON here")
+    rev = sub.add_parser("run-reversal", help="the short-term reversal columns vs the frozen model (Track A), "
+                         "logging every cell")
+    clrev = sub.add_parser("close-reversal", help="the short-term reversal round's pooled readouts. Read-only")
+    for p_ in (rev, clrev):
+        p_.add_argument("--features", type=Path, default=Path("data/models/features/sp500_levels"))
+        p_.add_argument("--reversal-features", type=Path, default=Path("data/models/features/sp500_reversal"),
+                        help="build-features --group reversal's output, same universe and window")
+        p_.add_argument("--labels", type=Path, default=Path("data/models/labels/sp500"))
+        p_.add_argument("--frozen-artifacts", type=Path, default=Path("data/models"),
+                        help="where the frozen model's dev-window trial directories are")
+        p_.add_argument("--horizons", nargs="+", type=int, default=[21, 63])
+    clrev.add_argument("--out", type=Path, default=None, help="also write the readout as JSON here")
     close = sub.add_parser("close-experiment", help="BH and verdicts over an experiment's logged trials")
     close.add_argument("experiment")
     args = parser.parse_args(argv)
@@ -795,6 +885,12 @@ def main(argv: list[str] | None = None) -> int:
         return run_excess_target(args.features, args.labels, args.frozen_artifacts, tuple(args.horizons))
     if args.command == "close-excess-target":
         return close_excess_target(args.features, args.labels, args.frozen_artifacts, tuple(args.horizons), args.out)
+    if args.command == "run-reversal":
+        return run_reversal(args.features, args.reversal_features, args.labels, args.frozen_artifacts,
+                            tuple(args.horizons))
+    if args.command == "close-reversal":
+        return close_reversal(args.features, args.reversal_features, args.labels, args.frozen_artifacts,
+                              tuple(args.horizons), args.out)
     if args.command == "run-gates":
         return run_gates(args.quick, args.smoke_db, args.seed)
     if args.command == "restamp-levels":
@@ -804,9 +900,10 @@ def main(argv: list[str] | None = None) -> int:
                             args.tickers, args.smoke, args.open_holdout)
     if args.command == "build-features":
         return build_features(args.db, args.out, args.start, args.end, tuple(args.indices), args.levels,
-                              args.workers, args.scorecard, args.open_holdout)
+                              args.workers, args.scorecard, args.open_holdout, args.group)
     if args.command == "vendor-check":
-        return vendor_check(args.db, args.features, args.start, args.end, args.open_holdout, args.scorecard)
+        return vendor_check(args.db, args.features, args.start, args.end, args.open_holdout, args.scorecard,
+                            args.group)
     return 2
 
 

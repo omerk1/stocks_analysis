@@ -45,7 +45,7 @@ from src.foundation.market_common import indicators
 from src.foundation.market_common.history_breaks import HistoryBreakConfig, training_eligibility
 from src.foundation.market_common.price_basis import MODULE_PRICE_BASIS, PriceBasis
 from src.models import dataset
-from src.models.features import baseline, fundamentals, level_features, ma_family, market, valuation
+from src.models.features import baseline, fundamentals, level_features, ma_family, market, reversal, valuation
 from src.models.features import indicators as indicator_features
 from src.models.labels.barriers import ATR_PERIOD
 
@@ -147,6 +147,7 @@ SOURCES: dict[str, Source | PanelSource] = {
     "ma_family": Source(baseline.FEATURE_BASIS, _ma_family),
     "indicators": Source(baseline.FEATURE_BASIS, _indicators),
     "market": PanelSource(baseline.FEATURE_BASIS, market.panel_features),
+    "reversal": PanelSource(baseline.FEATURE_BASIS, reversal.panel_features),
     # bars only give the (ticker, date) rows; the values come from the context's filings tables
     "fundamentals": PanelSource(baseline.FEATURE_BASIS, fundamentals.panel_features),
     # market cap = the traded close (unadjusted for splits after t) x the share count known on t
@@ -234,6 +235,14 @@ REGISTRY: tuple[FeatureSpec, ...] = (
     FeatureSpec("book_to_market", "fundamentals", MODEL, "dense", "null", "valuation", 0, ranked=True),
     FeatureSpec("share_change_yoy", "fundamentals", MODEL, "event", "null", "valuation", 0, ranked=True,
                 note="log share count vs a year earlier, split-adjusted: + dilution, - buybacks"),
+    # Short-term reversal (VALIDATION_HARNESS.md §9 "Short-term reversal",
+    # 2026-12-07): the 5-day forms of B4's 1-month reversal; definitions in
+    # reversal.py. Prior weak: a known effect in the literature, untested here.
+    FeatureSpec("mom_5_0", "reversal", MODEL, "dense", "weak", "reversal", 6, ranked=True),
+    FeatureSpec("ret_5_atr", "reversal", MODEL, "dense", "weak", "reversal", 15,
+                note="the 5-day return in the name's own ATR(14) units"),
+    FeatureSpec("sector_rel_ret_5", "reversal", MODEL, "dense", "weak", "reversal", 6,
+                note="vs the sector members' equal-weight mean; sector is current-state (inherits its leak)"),
     FeatureSpec("dollar_volume_20d", "universe", UNIVERSE, "dense", None, "universe", dataset.DOLLAR_VOLUME_WINDOW),
     FeatureSpec("unadjusted_close", "universe", UNIVERSE, "dense", None, "universe", 1),
     FeatureSpec("history_eligible", "universe", UNIVERSE, "dense", None, "universe", 0),
