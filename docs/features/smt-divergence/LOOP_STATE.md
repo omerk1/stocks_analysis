@@ -78,8 +78,8 @@ pre-registration for the "diverged stock lags" lead. Code for the reruns:
 | 1 | fund-relative outcome (minus beta × own fund) | done 2026-12-13 |
 | 2 | earnings check | done 2026-12-13 |
 | 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | done 2026-12-13 |
-| 4 | delisting gap: count, fill via existing Tiingo tools if possible | next |
-| 5 | final measurement on the best-powered combination + grid plateau | |
+| 4 | delisting gap: count, fill via existing Tiingo tools if possible | done 2026-12-13 (no fetch possible) |
+| 5 | final measurement on the best-powered combination + grid plateau | next |
 | 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | |
 | 7 | review, done.md, PR, stop | |
 
@@ -101,3 +101,10 @@ Notes:
   Best-powered so far: liquid universe + fund-relative (bull 5d dead,
   10d width 43). Survivorship is the big caveat — step 4 decides whether
   Tiingo can fill delisted names (that would help both universes).
+- Step 4: `power.py delisting-gap`, `results/delisting_gap.md`. Nothing to
+  fetch with existing tools (all 233 Tiingo targets decided); no
+  backfills.md entry since nothing was fetched. Owner question for later,
+  not blocking: whether to add hand-entered names for the 17
+  `no_reference_name` members. Step 5: liquid universe + fund-relative
+  outcome (narrowest CIs: bull 5d width 32, 10d 43); run the fixed 18-cell
+  grid on it plus the cost table and shape.

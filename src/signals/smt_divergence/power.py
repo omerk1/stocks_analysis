@@ -6,6 +6,7 @@ docs/features/smt-divergence/results/.
     python -m src.signals.smt_divergence.power fund-relative
     python -m src.signals.smt_divergence.power earnings
     python -m src.signals.smt_divergence.power liquid
+    python -m src.signals.smt_divergence.power delisting-gap
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from src.foundation.market_common.price_basis import PriceBasis, source_members
+from src.foundation.market_common.price_basis import PriceBasis, resolve_sources, source_members
 from src.signals.smt_divergence import data as sd
 from src.signals.smt_divergence.detect import SmtParams, true_range_atr
 from src.signals.smt_divergence.outcomes import trailing_beta
@@ -302,9 +303,59 @@ def liquid() -> str:
     return "\n".join(out)
 
 
+def delisting_gap() -> str:
+    """Index members 2010-2021 with no total-return bars, how many member-days
+    they are, and what the existing Tiingo ingest decided about each
+    (`tiingo_listings`). Reads membership and listing tables only."""
+    from src.foundation.data_processing import bulk_tiingo_ingest as bti
+
+    raw = sd.connect(sd.RAW_DB)
+    tick, iv = sd.universe_tickers(raw)
+    src = resolve_sources(raw, tick, PriceBasis.TOTAL_RETURN, fallback=True)
+    idx = pd.bdate_range(sd.DEV_START, sd.DEV_END)
+    mm = sd.member_mask(idx, tick, iv)
+    ever = mm.any()
+    members = ever[ever].index
+    nobars = [t for t in members if t not in src]
+    missing = mm[nobars].sum(axis=1)
+    listing = pd.read_sql_query("SELECT ticker, status FROM tiingo_listings", raw).set_index("ticker")["status"]
+    status = pd.Series({t: listing.get(t, "not a Tiingo target") for t in nobars}, dtype=object)
+    targets = bti.targets(raw, "2009-01-01")
+    unchecked = sorted(set(targets["ticker"]) - set(listing.index))
+    by_year = missing.groupby(idx.year).mean()
+    st_rows = [{"Tiingo ingest decision": k, "members": v,
+                "examples": ", ".join(sorted(status[status == k].index)[:8])}
+               for k, v in status.value_counts().items()]
+    out = [
+        "# Delisting gap (power loop step 4)", "",
+        "Exploration only. Which S&P 500 / Nasdaq-100 members of 2010–2021 have no total-return "
+        "bars (yfinance, or the Tiingo fallback), and whether the existing Tiingo ingest "
+        "(`bulk_tiingo_ingest`) could still fill them. Membership and listing tables only; no prices read.", "",
+        f"- Members at any time 2010–2021: {len(members):,}; without bars: {len(nobars):,}.",
+        f"- Member-days without bars: {missing.sum() / mm.sum().sum():.1%} of all member-days.",
+        f"- Tiingo ingest targets: {len(targets):,}, every one already decided "
+        f"({len(unchecked)} unchecked).", "",
+        "## Missing members per day, by year", "",
+        _md_table(pd.DataFrame({"year": by_year.index, "missing members/day": by_year.round(0).astype(int)})), "",
+        "## Why each one has no bars", "", _md_table(pd.DataFrame(st_rows)), "",
+        "'not a Tiingo target' = the ingest never considered the name (it selects members with no "
+        "yfinance bars that `ticker_renames` couldn't map); why these six have no usable bars wasn't "
+        "checked here (DD is a whole-history yfinance dispute, done.md #196).", "",
+        "**Can the existing tools fill them?** No. Every ingest target is already decided, and each "
+        "rejection is a rule that guards against storing another company's prices (reused symbols, "
+        "names that don't match, too few bars). Filling more would need new matching rules or hand-"
+        "entered names — a data decision for the owner, not part of this loop. The gap is recorded "
+        "as a limit: it is largest in 2010–13 and is mostly acquired or failed companies, so both "
+        "universes lean to survivors early on; events and controls are matched on the same date, "
+        "so it biases both sides, not the delta directly.", "",
+    ]
+    return "\n".join(out)
+
+
 COMMANDS = {"fund-relative": ("fund_relative.md", fund_relative),
             "earnings": ("earnings.md", earnings),
-            "liquid": ("liquid_universe.md", liquid)}
+            "liquid": ("liquid_universe.md", liquid),
+            "delisting-gap": ("delisting_gap.md", delisting_gap)}
 
 
 def main() -> None:
