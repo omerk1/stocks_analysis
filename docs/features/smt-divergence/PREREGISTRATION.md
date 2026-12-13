@@ -66,16 +66,25 @@ Read in the signal's direction: as a short, gain = −delta. Cost hurdle **20
 bps round trip** (the universe reaches into mid caps; the stricter number so a
 survivor isn't flattered), 10 bps annotated alongside, with signals per year.
 
-- **Alive**: the 95% CI of the short's gain excludes 0 and the point estimate
-  clears 20 bps.
-- **Dead** (a successful outcome): the whole CI sits inside ±20 bps.
-- **Inconclusive**: anything else that spans 0 and reaches past the band;
-  logged as underpowered, never as dead.
+Checked in this order (the study's own `explore.reading()`), every outcome
+covered:
+
+- **Dead** (a successful outcome): the whole CI of the short's gain sits
+  inside ±20 bps.
+- **Alive**: the whole CI sits above the 20 bps hurdle (its low end clears
+  the cost, so the trade is net positive at the conservative end).
+- **Works against the signal**: the whole CI sits below 0.
+- **Excludes 0, below hurdle**: the CI is above 0 but its low end doesn't
+  clear 20 bps. Not Alive; logged as a real but untradeable difference.
+- **Inconclusive**: anything else (the CI spans 0 and reaches past the
+  band); logged as underpowered, never as dead.
 - A cell can't be Alive if the plateau fails: the sign of the 10-day bearish
   delta must be negative in a majority of the grid's settings that have a CI.
 
-For reference, not a prediction: the development window gave +31 [+7, +57]
-bps (gain as a short), 1,146 dates, which would read Alive under this rule.
+For reference, not a prediction: the development window gave a gain of
+about +31 bps [+7, +57] as a short (1,146 dates; see `results/final.md` for
+the current numbers), which reads **Excludes 0, below hurdle** under this
+rule (Alive would need the CI's low end above 20 bps).
 
 ## Holdout window and power (the load-bearing part)
 
@@ -86,8 +95,12 @@ bps (gain as a short), 1,146 dates, which would read Alive under this rule.
 - Power: about 95 event dates a year in development → about 440 in the
   holdout. The CI width scales roughly with 1/√dates, so expect about 50 ×
   √(1,146 / 440) ≈ 80 bps, a half-width of ~40. If the true gain is ~30 bps
-  the likely reading is **Inconclusive**; Alive needs the holdout to come out
-  stronger than development, and Dead needs the effect to be near zero. This
+  the likely reading is **Inconclusive**; Alive needs a gain of roughly 60
+  bps or more (low end above 20 with a ±40 half-width), well beyond what
+  development showed, and Dead needs the effect to be near zero. **Read
+  plainly: this test can't make the idea tradeable at the 20 bps hurdle
+  unless the holdout is much stronger than development.** The owner may
+  decide that's not worth spending the holdout on. This
   is stated now so an Inconclusive result is read as expected, not as a
   failure of the idea.
 - Pre-committed disposition if Inconclusive: no re-run with new settings; a
@@ -108,3 +121,4 @@ bps (gain as a short), 1,146 dates, which would read Alive under this rule.
 ## Draft history
 
 - 2026-12-13: first draft (power loop step 6).
+- 2026-12-13: verdicts aligned with `explore.reading()` after code review: Alive = whole CI above the hurdle (was: CI excludes 0 and the point estimate clears it); added "works against the signal" and "excludes 0, below hurdle" so every outcome has a pre-committed reading; power paragraph says what Alive would need.

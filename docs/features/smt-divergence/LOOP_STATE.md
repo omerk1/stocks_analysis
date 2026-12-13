@@ -81,7 +81,7 @@ pre-registration for the "diverged stock lags" lead. Code for the reruns:
 | 4 | delisting gap: count, fill via existing Tiingo tools if possible | done 2026-12-13 (no fetch possible) |
 | 5 | final measurement on the best-powered combination + grid plateau | done 2026-12-13 |
 | 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | done 2026-12-13 (draft) |
-| 7 | review, done.md, PR, stop | next |
+| 7 | review, done.md, PR, stop | done 2026-12-14 |
 
 Notes:
 - Step 1: `outcomes.trailing_beta` (252 bars, min 126, known at the signal
@@ -119,3 +119,10 @@ Notes:
   annotated), proposed holdout 2022-01-03 → 2026-08-18, expected CI
   half-width ~40 bps so Inconclusive is the likely reading. Owner decides
   whether to freeze; nothing run.
+- Step 7: one review round (5 important, 5 nits). Fixed: fund leg at
+  delisting, liquid-mask stale slots, same-event comparison, per-event
+  earnings coverage, pre-registration verdicts aligned with `reading()`;
+  plus bear readings in the grid, matched signals/yr, cost lines in
+  fund_relative.md. Skipped nits: hardcoded counts in the survivorship
+  caveat, RS rank over fund-mapped names only. All four results rerun; no
+  third review (owner's no-patch-spiral rule).

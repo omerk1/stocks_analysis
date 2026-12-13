@@ -31,15 +31,16 @@ on signal date and relative-strength third.
   stays near zero along the well-populated settings and never forms a
   positive patch.
 - **The bearish side has a plateau.** At 10 days the bearish delta is
-  negative in 16 of 18 settings (−10 to −67 bps), with the CI below 0 in 6
-  neighbouring ones. As a short at the default setting: +31 [+7, +57] bps
-  gross, net [−3, +47] at 10 bps a trade, [−13, +37] at 20 bps; about 940
-  signals a year. It's the one lead carried forward (draft pre-registration).
+  negative in 17 of 18 settings, with the CI below 0 in 5 neighbouring ones. As a short at the default setting: +31 [+7, +57] bps
+  gross, net [−3, +47] at 10 bps a trade, [−13, +37] at 20 bps; about 800
+  matched signals a year. Not shown to clear cost. It's the one lead carried forward (draft pre-registration).
 - Earlier, on the S&P 500 / Nasdaq-100 universe with returns in excess of
   SPY, every cell was inconclusive (10-day bullish −7 [−47, +32], 562
-  dates). Each power step narrowed that: the fund-relative outcome cut the
-  event-level spread ~12% (`results/fund_relative.md`); the liquid universe
-  added ~40% more matched dates (`results/liquid_universe.md`).
+  dates). On that universe the fund-relative outcome cuts the event-level
+  spread ~12% but, compared on the same events, doesn't narrow the CIs
+  (`results/fund_relative.md`). The liquid universe adds ~40% more matched
+  dates, and there the fund-relative CIs are much narrower than ex-SPY ones
+  (5 days: 32 vs 57 bps wide; `results/liquid_universe.md`).
 - Earnings don't explain it: SMT lows fall on earnings slightly more often
   than control lows (13% vs 9–11%), and removing them changes no reading
   (`results/earnings.md`).

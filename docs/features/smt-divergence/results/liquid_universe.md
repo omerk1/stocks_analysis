@@ -15,19 +15,19 @@ Exploration only; nothing here is a finding. Universe: every common stock in `ti
 
 ## Events
 
-| variant | smt events | smt dates | control events | smt signals/yr | net at fund-rel 10d CI (bps) |
+| variant | smt events | smt dates | control events | matched smt signals/yr (10d) | net at fund-rel 10d CI (bps) |
 |---|---|---|---|---|---|
-| bull_swing | 11,520 | 1,372 | 37,784 | 960 | [-26, +17] |
-| bear_swing | 11,252 | 1,390 | 54,828 | 938 | [-3, +47] |
+| bull_swing | 11,528 | 1,373 | 37,806 | 683 | [-26, +17] |
+| bear_swing | 11,260 | 1,391 | 54,850 | 798 | [-3, +47] |
 
 ## C2r delta in bps
 
 | variant | h | ex-SPY (bps) | ex-SPY width | ex-SPY reading | fund-rel (bps) | fund-rel width | fund-rel reading | dates | matched |
 |---|---|---|---|---|---|---|---|---|---|
-| bull_swing | 5 | +9.5 [-16.6, +36.5] | 53 | inconclusive | -2.1 [-17.5, +14.1] | 32 | dead | 797 | 73% |
-| bull_swing | 10 | +9.1 [-21.5, +41.1] | 63 | inconclusive | +4.7 [-15.8, +27.1] | 43 | inconclusive | 794 | 73% |
-| bull_swing | 20 | +18.3 [-33.3, +62.2] | 96 | inconclusive | +3.7 [-29.2, +36.8] | 66 | inconclusive | 793 | 73% |
-| bear_swing | 5 | +2.8 [-16.9, +21.2] | 38 | inconclusive | -9.8 [-27.2, +7.1] | 34 | inconclusive | 1,147 | 86% |
-| bear_swing | 10 | -24.1 [-50.0, +0.8] | 51 | inconclusive | -31.4 [-57.4, -7.1] | 50 | excludes 0, below cost | 1,146 | 86% |
-| bear_swing | 20 | -5.8 [-50.3, +37.6] | 88 | inconclusive | -30.2 [-71.2, +7.7] | 79 | inconclusive | 1,143 | 86% |
+| bull_swing | 5 | +9.4 [-18.2, +38.7] | 57 | inconclusive | -1.8 [-17.4, +14.5] | 32 | dead | 797 | 73% |
+| bull_swing | 10 | +8.6 [-23.6, +42.2] | 66 | inconclusive | +4.7 [-15.7, +26.9] | 43 | inconclusive | 794 | 73% |
+| bull_swing | 20 | +16.2 [-33.4, +59.5] | 93 | inconclusive | +3.7 [-28.8, +36.4] | 65 | inconclusive | 793 | 73% |
+| bear_swing | 5 | +3.2 [-16.7, +22.0] | 39 | inconclusive | -9.3 [-26.6, +7.6] | 34 | inconclusive | 1,148 | 86% |
+| bear_swing | 10 | -23.1 [-48.4, +1.5] | 50 | inconclusive | -31.3 [-57.0, -7.1] | 50 | excludes 0, below cost | 1,147 | 86% |
+| bear_swing | 20 | -5.6 [-46.1, +35.7] | 82 | inconclusive | -30.5 [-71.3, +7.4] | 79 | inconclusive | 1,144 | 86% |
 

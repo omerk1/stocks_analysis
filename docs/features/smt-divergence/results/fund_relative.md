@@ -11,25 +11,25 @@ Beta over member-days 2010–2021: median 0.98, 10–90% 0.64–1.34.
 
 ## C2r delta in bps
 
-| variant | h | ex-SPY delta (bps) | ex-SPY width | ex-SPY reading | fund-relative delta (bps) | fund-rel width | fund-rel reading | dates | matched |
-|---|---|---|---|---|---|---|---|---|---|
-| bull_swing | 5 | +5.7 [-8.5, +20.6] | 29 | inconclusive | -8.2 [-29.2, +11.3] | 40 | inconclusive | 561 | 66% |
-| bull_swing | 10 | -6.8 [-47.0, +32.3] | 79 | inconclusive | -11.2 [-44.0, +22.1] | 66 | inconclusive | 558 | 67% |
-| bull_swing | 20 | -9.5 [-95.9, +52.0] | 148 | inconclusive | -22.1 [-93.0, +35.9] | 129 | inconclusive | 557 | 67% |
-| bear_swing | 5 | +15.3 [-1.5, +30.4] | 32 | inconclusive | +0.1 [-16.9, +15.3] | 32 | dead | 822 | 78% |
-| bear_swing | 10 | -4.1 [-25.8, +18.3] | 44 | inconclusive | -12.2 [-31.5, +6.9] | 38 | inconclusive | 821 | 78% |
-| bear_swing | 20 | +17.5 [-16.7, +52.1] | 69 | inconclusive | -4.8 [-31.7, +23.6] | 55 | inconclusive | 819 | 78% |
+| variant | h | ex-SPY delta (bps) | ex-SPY width | ex-SPY reading | fund-relative delta (bps) | fund-rel width | fund-rel reading | dates | matched | signals/yr | fund-rel net at CI ends, 10 bps |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| bull_swing | 5 | +5.1 [-17.6, +23.5] | 41 | inconclusive | -8.2 [-29.2, +11.3] | 41 | inconclusive | 561 | 66% | 289 | [-39, +1] |
+| bull_swing | 10 | -7.3 [-41.6, +23.3] | 65 | inconclusive | -11.2 [-43.9, +22.1] | 66 | inconclusive | 558 | 67% | 287 | [-54, +12] |
+| bull_swing | 20 | -10.8 [-99.0, +56.5] | 155 | inconclusive | -21.9 [-92.9, +36.4] | 129 | inconclusive | 557 | 67% | 286 | [-103, +26] |
+| bear_swing | 5 | +15.0 [-2.1, +30.8] | 33 | inconclusive | +0.1 [-16.9, +15.3] | 32 | dead | 822 | 78% | 343 | [-25, +7] |
+| bear_swing | 10 | -3.9 [-26.0, +17.9] | 44 | inconclusive | -12.3 [-31.5, +6.8] | 38 | inconclusive | 821 | 78% | 342 | [-17, +22] |
+| bear_swing | 20 | +17.2 [-17.7, +51.5] | 69 | inconclusive | -5.0 [-31.8, +23.3] | 55 | inconclusive | 819 | 78% | 342 | [-33, +22] |
 
 ## The same in ATR units
 
 | variant | h | ex-SPY (ATR) | fund-relative (ATR) |
 |---|---|---|---|
-| bull_swing | 5 | +0.039 [-0.025, +0.101] | -0.025 [-0.094, +0.036] |
-| bull_swing | 10 | +0.006 [-0.142, +0.149] | -0.038 [-0.160, +0.063] |
-| bull_swing | 20 | +0.028 [-0.222, +0.226] | -0.069 [-0.321, +0.133] |
-| bear_swing | 5 | +0.060 [-0.022, +0.136] | -0.015 [-0.107, +0.072] |
-| bear_swing | 10 | -0.004 [-0.104, +0.096] | -0.056 [-0.156, +0.046] |
-| bear_swing | 20 | +0.082 [-0.092, +0.243] | -0.030 [-0.167, +0.111] |
+| bull_swing | 5 | +0.035 [-0.042, +0.102] | -0.025 [-0.094, +0.039] |
+| bull_swing | 10 | +0.003 [-0.122, +0.116] | -0.036 [-0.160, +0.064] |
+| bull_swing | 20 | +0.023 [-0.241, +0.260] | -0.065 [-0.317, +0.137] |
+| bear_swing | 5 | +0.059 [-0.023, +0.135] | -0.015 [-0.107, +0.072] |
+| bear_swing | 10 | -0.004 [-0.106, +0.098] | -0.057 [-0.156, +0.046] |
+| bear_swing | 20 | +0.082 [-0.091, +0.238] | -0.037 [-0.170, +0.101] |
 
 ## Event-level spread of the two outcomes (all events, smt and control)
 
@@ -46,8 +46,8 @@ Beta over member-days 2010–2021: median 0.98, 10–90% 0.64–1.34.
 
 | variant | set | rows | dates | mean | date-SE | median | hit | win/loss | skew |
 |---|---|---|---|---|---|---|---|---|---|
-| bull_swing | smt | 5,169 | 1,046 | -0.004 | 0.042 | -0.028 | 49.5% | 1.01 | -0.63 |
-| bull_swing | control | 18,431 | 1,172 | +0.036 | 0.034 | +0.025 | 50.9% | 1.03 | +1.19 |
-| bear_swing | smt | 5,283 | 1,090 | -0.036 | 0.040 | -0.020 | 49.6% | 0.96 | -0.43 |
-| bear_swing | control | 27,670 | 1,962 | +0.004 | 0.024 | +0.001 | 50.0% | 1.01 | +4.92 |
+| bull_swing | smt | 5,169 | 1,046 | -0.003 | 0.042 | -0.026 | 49.5% | 1.02 | -0.63 |
+| bull_swing | control | 18,431 | 1,172 | +0.037 | 0.034 | +0.025 | 50.9% | 1.03 | +1.19 |
+| bear_swing | smt | 5,283 | 1,090 | -0.036 | 0.040 | -0.020 | 49.6% | 0.96 | -0.42 |
+| bear_swing | control | 27,670 | 1,962 | +0.003 | 0.024 | +0.001 | 50.0% | 1.00 | +4.91 |
 

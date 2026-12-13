@@ -147,12 +147,16 @@ def liquid_member_mask(close: pd.DataFrame, volume: pd.DataFrame, top: int = 100
                        window: int = 60, min_periods: int = 40) -> pd.DataFrame:
     """Point-in-time liquid universe: on the first trading day of each month,
     the `top` tickers by median dollar volume (close x volume) over the
-    `window` bars ending the day before; membership holds for that month.
+    `window` bars ending the day before, among tickers with a bar that day;
+    membership holds for that month.
     Uses trailing data only, so a ticker that later delists is in while it
     traded. Close is total-return adjusted, so dollar volume is slightly off
     in level for dividend payers; it only ranks names against each other."""
     dv = (close.astype("float64") * volume.astype("float64")).where(close.notna() & (volume > 0))
-    med = dv.rolling(window, min_periods=min_periods).median().shift(1)
+    # a ticker must still be trading on the day before the month starts: the
+    # rolling median stays defined for ~20 bars after a last bar, and a name
+    # that just delisted must not take a slot for a month with no prices
+    med = dv.rolling(window, min_periods=min_periods).median().where(dv.notna()).shift(1)
     idx = close.index
     first = pd.Series(idx.to_period("M"), index=idx).ne(pd.Series(idx.to_period("M"), index=idx).shift())
     rank = med[first.to_numpy()].rank(axis=1, ascending=False, method="first")

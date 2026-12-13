@@ -37,6 +37,14 @@ def _cell(res) -> str:
     return f"{res.estimate:+.1f} [{res.lo:+.1f}, {res.hi:+.1f}]"
 
 
+def _common(vdf: pd.DataFrame, h: int) -> pd.DataFrame:
+    """Rows where both outcomes are defined at horizon h, so the ex-SPY and
+    fund-relative deltas (and their CI widths) are read on the same events:
+    the fund-relative return is NaN during the 126-bar beta warmup and where
+    the fund has no bar, the ex-SPY one isn't."""
+    return vdf[vdf[f"exret_{h}"].notna() & vdf[f"relret_{h}"].notna()].reset_index(drop=True)
+
+
 def fund_relative() -> str:
     """Stock vs fund, default settings: C2r delta with the outcome in excess
     of SPY (as in measurement.md) next to the outcome net of beta x the
@@ -54,8 +62,10 @@ def fund_relative() -> str:
         vdf = vdf.reset_index(drop=True)
         bear = vname.startswith("bear")
         for h in HORIZONS:
-            spy = _c2r(vdf, rs_np, rs_pos, h, bps=True, outcome="exret")
-            rel = _c2r(vdf, rs_np, rs_pos, h, bps=True, outcome="relret")
+            both_ev = _common(vdf, h)
+            spy = _c2r(both_ev, rs_np, rs_pos, h, bps=True, outcome="exret")
+            rel = _c2r(both_ev, rs_np, rs_pos, h, bps=True, outcome="relret")
+            _, lo_dir, hi_dir = reading(rel, bear)
             rows.append({
                 "variant": vname, "h": h,
                 "ex-SPY delta (bps)": _cell(spy), "ex-SPY width": f"{spy.hi - spy.lo:.0f}",
@@ -63,9 +73,11 @@ def fund_relative() -> str:
                 "fund-relative delta (bps)": _cell(rel), "fund-rel width": f"{rel.hi - rel.lo:.0f}",
                 "fund-rel reading": reading(rel, bear)[0],
                 "dates": f"{rel.n_dates:,}", "matched": f"{rel.coverage:.0%}",
+                "signals/yr": f"{rel.n_events / 12:,.0f}",
+                f"fund-rel net at CI ends, {COST_BPS} bps": f"[{lo_dir - COST_BPS:+.0f}, {hi_dir - COST_BPS:+.0f}]",
             })
-            spy_a = _c2r(vdf, rs_np, rs_pos, h, outcome="exret")
-            rel_a = _c2r(vdf, rs_np, rs_pos, h, outcome="relret")
+            spy_a = _c2r(both_ev, rs_np, rs_pos, h, outcome="exret")
+            rel_a = _c2r(both_ev, rs_np, rs_pos, h, outcome="relret")
             atr_rows.append({"variant": vname, "h": h,
                              "ex-SPY (ATR)": f"{spy_a.estimate:+.3f} [{spy_a.lo:+.3f}, {spy_a.hi:+.3f}]",
                              "fund-relative (ATR)": f"{rel_a.estimate:+.3f} [{rel_a.lo:+.3f}, {rel_a.hi:+.3f}]"})
@@ -156,14 +168,20 @@ def earnings() -> str:
     rs_np = rs.to_numpy()
     cols = list(fam.a_close.columns)
     earn = earnings_index(fam.a_close.index, cols)
-    covered = earn.any().to_numpy()
+    earn_np = earn.to_numpy()
+    has = earn_np.any(axis=0)
+    first = np.where(has, np.argmax(earn_np, axis=0), earn_np.shape[0])
+    last = np.where(has, earn_np.shape[0] - 1 - np.argmax(earn_np[::-1], axis=0), -1)
     ev = events(fam, SmtParams())
     cov_rows, rows = [], []
     for vname, vdf in _variant_rows(ev).items():
         if vname not in VARIANTS:
             continue
         vdf = vdf.reset_index(drop=True)
-        cov = covered[vdf["col"].to_numpy()]
+        # an event is covered only inside its ticker's span of earnings rows:
+        # before the first or after the last one, "no earnings" is unknown
+        c = vdf["col"].to_numpy()
+        cov = (first[c] <= vdf["t2"].to_numpy() - EARN_LOW_PAD) & (last[c] >= vdf["signal"].to_numpy())
         e = vdf["is_smt"].to_numpy()
         cov_rows.append({"variant": vname, "smt events": f"{int(e.sum()):,}",
                          "smt covered": f"{cov[e].mean():.0%}", "control covered": f"{cov[~e].mean():.0%}"})
@@ -171,14 +189,14 @@ def earnings() -> str:
         e = vdf["is_smt"].to_numpy()
         bear = vname.startswith("bear")
         for h in HORIZONS:
-            at_low, in_fwd = earnings_flags(vdf, earn.to_numpy(), h)
+            at_low, in_fwd = earnings_flags(vdf, earn_np, h)
             if h == HORIZONS[0]:
                 cov_rows[-1].update({"smt low on earnings": f"{at_low[e].mean():.0%}",
                                      "control low on earnings": f"{at_low[~e].mean():.0%}"})
             sets = {"all covered": np.ones(len(vdf), bool), "low not on earnings": ~at_low,
                     "no earnings at low or in window": ~at_low & ~in_fwd}
             for sname, m in sets.items():
-                sub = vdf[m].reset_index(drop=True)
+                sub = _common(vdf[m], h)
                 line = {"variant": vname, "h": h, "set": sname,
                         "smt share kept": f"{m[e].mean():.0%}"}
                 for outcome, label in (("exret", "ex-SPY"), ("relret", "fund-rel")):
@@ -195,8 +213,9 @@ def earnings() -> str:
         "to the report), read through 2021-12-31 only. An event's low counts as 'on earnings' if an "
         f"earnings day falls within {EARN_LOW_PAD} bars of A's second swing low; 'in window' = an "
         "earnings day between the bar after entry and the window's end. Both events and controls are "
-        "filtered the same way, then re-matched. Only tickers with earnings rows are used (coverage "
-        "below; ~97% of events, so the restriction itself changes little). Removing events by what "
+        "filtered the same way, then re-matched. Only events inside their ticker's span of earnings "
+        "rows count as covered (from the first reaction date before the low to the last one on or "
+        "after the signal): outside it, 'no earnings' would just mean no data. Removing events by what "
         "happens *inside* the window is not tradeable as is (earnings dates are known ahead, but the "
         "filter is an analysis cut, not a rule) and shrinks the 20-day sets the most.", "",
         "## Coverage and how often the low came on earnings", "", _md_table(pd.DataFrame(cov_rows)), "",
@@ -270,12 +289,13 @@ def liquid() -> str:
         cnt_rows.append({"variant": vname, "smt events": f"{int(e.sum()):,}",
                          "smt dates": f"{vdf.loc[e, 'signal_date'].nunique():,}",
                          "control events": f"{int((~e).sum()):,}",
-                         "smt signals/yr": f"{e.sum() / 12:,.0f}"})
+                         })
         bear = vname.startswith("bear")
         for h in HORIZONS:
             line = {"variant": vname, "h": h}
+            both_ev = _common(vdf, h)
             for outcome, label in (("exret", "ex-SPY"), ("relret", "fund-rel")):
-                res = _c2r(vdf, rs_np, rs_pos, h, bps=True, outcome=outcome)
+                res = _c2r(both_ev, rs_np, rs_pos, h, bps=True, outcome=outcome)
                 line[f"{label} (bps)"] = _cell(res)
                 line[f"{label} width"] = f"{res.hi - res.lo:.0f}"
                 line[f"{label} reading"] = reading(res, bear)[0]
@@ -283,6 +303,7 @@ def liquid() -> str:
             line["matched"] = f"{res.coverage:.0%}"
             if h == 10:
                 verdict, lo_dir, hi_dir = reading(res, bear)
+                cnt_rows[-1]["matched smt signals/yr (10d)"] = f"{res.n_events / 12:,.0f}"
                 cnt_rows[-1]["net at fund-rel 10d CI (bps)"] = f"[{lo_dir - COST_BPS:+.0f}, {hi_dir - COST_BPS:+.0f}]"
             rows.append(line)
     out = [
@@ -329,14 +350,14 @@ def final() -> str:
                          "matched": f"{res.coverage:.0%}", "reading": verdict})
             if h == 10:
                 for cost in (COST_BPS, 2 * COST_BPS):
-                    cost_rows.append({"variant": vname, "signals/yr": f"{e.sum() / 12:,.0f}",
+                    cost_rows.append({"variant": vname, "matched signals/yr": f"{res.n_events / 12:,.0f}",
                                       "cost/trade (bps)": cost,
                                       "net at CI low (bps)": f"{lo_dir - cost:+.0f}",
                                       "net at CI high (bps)": f"{hi_dir - cost:+.0f}"})
                 for label, sub in (("smt", vdf[e]), ("control", vdf[~e])):
                     shape_rows.append({"variant": vname, "set": label,
                                        **shape(sub["relret_10_atr"], sub["signal_date"])})
-    grid_rows = []
+    grid_rows, bear10 = [], []
     for L, R, dt in GRID:
         gev = events(fam, replace(SmtParams(), left=L, right=R, match_window=dt))
         line = {"L": L, "R": R, "Δt": dt}
@@ -344,9 +365,10 @@ def final() -> str:
             sub = gev[gev["kind"] == kind].reset_index(drop=True)
             for h in (5, 10):
                 res = _c2r(sub, rs_np, rs_pos, h, bps=True, outcome="relret")
-                line[f"{vname} {h}d"] = _cell(res).replace(".0", "")
-                if vname == "bull":
-                    line[f"bull {h}d reading"] = reading(res, False)[0]
+                line[f"{vname} {h}d"] = _cell(res)
+                if vname == "bear" and h == 10:
+                    bear10.append(res)
+                line[f"{vname} {h}d reading"] = reading(res, vname == "bear")[0]
             line[f"{vname} dates"] = f"{res.n_dates:,}"
         grid_rows.append(line)
     out = [
@@ -366,12 +388,14 @@ def final() -> str:
         "## Distribution shape, 10-day fund-relative return in ATR (description only)", "",
         _md_table(pd.DataFrame(shape_rows)), "",
         "## Plateau check: the fixed 18-setting grid", "",
-        "Bps, fund-relative, C2r. Bear: a working signal is negative. The bullish reading is shown "
-        "per cell; the question is whether neighbours agree, not which cell is best. Dates = "
+        "Bps, fund-relative, C2r. Bear: a working signal is negative; its reading is as a short. "
+        "Bear 10d: negative in {neg} of {n} settings, CI wholly below 0 in {below}. The question is whether neighbours agree, not which cell is best. Dates = "
         "matched dates at 10 days.", "",
         _md_table(pd.DataFrame(grid_rows)), "",
     ]
-    return "\n".join(out)
+    text = "\n".join(out)
+    return text.replace("{neg}", str(sum(r.estimate < 0 for r in bear10))).replace(
+        "{n}", str(len(bear10))).replace("{below}", str(sum(r.hi < 0 for r in bear10)))
 
 
 def delisting_gap() -> str:

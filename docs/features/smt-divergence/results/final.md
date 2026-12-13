@@ -6,62 +6,62 @@ Exploration only; nothing here is a finding. Chosen by CI width in steps 1–3, 
 
 | variant | h | delta (bps) | delta (ATR) | events | dates | matched | reading |
 |---|---|---|---|---|---|---|---|
-| bull_swing | 5 | -2.1 [-17.5, +14.1] | -0.009 [-0.062, +0.046] | 8,288 | 797 | 73% | dead |
-| bull_swing | 10 | +4.7 [-15.8, +27.1] | -0.001 [-0.074, +0.079] | 8,189 | 794 | 73% | inconclusive |
-| bull_swing | 20 | +3.7 [-29.2, +36.8] | -0.003 [-0.139, +0.133] | 8,188 | 793 | 73% | inconclusive |
-| bull_20d | 5 | +3.4 [-13.9, +22.3] | +0.009 [-0.049, +0.067] | 7,456 | 755 | 72% | inconclusive |
-| bull_20d | 10 | +7.7 [-9.1, +25.4] | +0.016 [-0.050, +0.084] | 7,358 | 752 | 72% | inconclusive |
-| bull_20d | 20 | +11.3 [-21.5, +48.4] | +0.031 [-0.111, +0.179] | 7,357 | 751 | 72% | inconclusive |
-| bear_swing | 5 | -9.8 [-27.2, +7.1] | -0.032 [-0.095, +0.026] | 9,573 | 1,147 | 86% | inconclusive |
-| bear_swing | 10 | -31.4 [-57.4, -7.1] | -0.095 [-0.175, -0.020] | 9,566 | 1,146 | 86% | excludes 0, below cost |
-| bear_swing | 20 | -30.2 [-71.2, +7.7] | -0.077 [-0.203, +0.049] | 9,549 | 1,143 | 86% | inconclusive |
+| bull_swing | 5 | -1.8 [-17.4, +14.5] | -0.008 [-0.061, +0.047] | 8,295 | 797 | 73% | dead |
+| bull_swing | 10 | +4.7 [-15.7, +26.9] | -0.001 [-0.074, +0.079] | 8,196 | 794 | 73% | inconclusive |
+| bull_swing | 20 | +3.7 [-28.8, +36.4] | -0.003 [-0.139, +0.133] | 8,195 | 793 | 73% | inconclusive |
+| bull_20d | 5 | +3.8 [-13.6, +22.6] | +0.010 [-0.048, +0.068] | 7,463 | 755 | 72% | inconclusive |
+| bull_20d | 10 | +7.8 [-9.0, +25.7] | +0.017 [-0.050, +0.086] | 7,365 | 752 | 72% | inconclusive |
+| bull_20d | 20 | +11.7 [-21.5, +48.7] | +0.034 [-0.109, +0.181] | 7,364 | 751 | 72% | inconclusive |
+| bear_swing | 5 | -9.3 [-26.6, +7.6] | -0.033 [-0.094, +0.025] | 9,579 | 1,148 | 86% | inconclusive |
+| bear_swing | 10 | -31.3 [-57.0, -7.1] | -0.093 [-0.175, -0.018] | 9,572 | 1,147 | 86% | excludes 0, below cost |
+| bear_swing | 20 | -30.5 [-71.3, +7.4] | -0.080 [-0.205, +0.045] | 9,555 | 1,144 | 86% | inconclusive |
 
 ## Costs (10-day horizon)
 
 CI ends in the signal's own direction minus the cost per trade. 10 bps is the large-cap tier; this universe reaches into mid caps, so 20 bps is shown too.
 
-| variant | signals/yr | cost/trade (bps) | net at CI low (bps) | net at CI high (bps) |
+| variant | matched signals/yr | cost/trade (bps) | net at CI low (bps) | net at CI high (bps) |
 |---|---|---|---|---|
-| bull_swing | 960 | 10 | -26 | +17 |
-| bull_swing | 960 | 20 | -36 | +7 |
-| bull_20d | 872 | 10 | -19 | +15 |
-| bull_20d | 872 | 20 | -29 | +5 |
-| bear_swing | 938 | 10 | -3 | +47 |
-| bear_swing | 938 | 20 | -13 | +37 |
+| bull_swing | 683 | 10 | -26 | +17 |
+| bull_swing | 683 | 20 | -36 | +7 |
+| bull_20d | 614 | 10 | -19 | +16 |
+| bull_20d | 614 | 20 | -29 | +6 |
+| bear_swing | 798 | 10 | -3 | +47 |
+| bear_swing | 798 | 20 | -13 | +37 |
 
 ## Distribution shape, 10-day fund-relative return in ATR (description only)
 
 | variant | set | rows | dates | mean | date-SE | median | hit | win/loss | skew |
 |---|---|---|---|---|---|---|---|---|---|
-| bull_swing | smt | 11,272 | 1,360 | -0.003 | 0.039 | -0.029 | 49.3% | 1.02 | -0.13 |
-| bull_swing | control | 37,265 | 1,423 | +0.024 | 0.031 | +0.010 | 50.3% | 1.03 | +0.38 |
-| bull_20d | smt | 10,229 | 1,342 | +0.002 | 0.040 | -0.030 | 49.3% | 1.03 | -0.02 |
-| bull_20d | control | 34,093 | 1,371 | +0.026 | 0.033 | +0.012 | 50.4% | 1.03 | +0.44 |
-| bear_swing | smt | 11,112 | 1,382 | -0.040 | 0.034 | -0.036 | 49.1% | 0.98 | -0.07 |
-| bear_swing | control | 54,266 | 2,173 | +0.006 | 0.021 | -0.003 | 49.9% | 1.01 | +2.35 |
+| bull_swing | smt | 11,280 | 1,361 | -0.002 | 0.039 | -0.029 | 49.3% | 1.03 | -0.13 |
+| bull_swing | control | 37,288 | 1,424 | +0.024 | 0.031 | +0.011 | 50.3% | 1.03 | +0.38 |
+| bull_20d | smt | 10,236 | 1,343 | +0.003 | 0.040 | -0.029 | 49.3% | 1.03 | -0.02 |
+| bull_20d | control | 34,116 | 1,372 | +0.026 | 0.033 | +0.012 | 50.3% | 1.03 | +0.44 |
+| bear_swing | smt | 11,119 | 1,383 | -0.040 | 0.034 | -0.036 | 49.1% | 0.98 | -0.07 |
+| bear_swing | control | 54,289 | 2,173 | +0.006 | 0.021 | -0.003 | 49.9% | 1.01 | +2.34 |
 
 ## Plateau check: the fixed 18-setting grid
 
-Bps, fund-relative, C2r. Bear: a working signal is negative. The bullish reading is shown per cell; the question is whether neighbours agree, not which cell is best. Dates = matched dates at 10 days.
+Bps, fund-relative, C2r. Bear: a working signal is negative; its reading is as a short. Bear 10d: negative in 17 of 18 settings, CI wholly below 0 in 5. The question is whether neighbours agree, not which cell is best. Dates = matched dates at 10 days.
 
-| L | R | Δt | bull 5d | bull 5d reading | bull 10d | bull 10d reading | bull dates | bear 5d | bear 10d | bear dates |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 3 | 2 | 0 | -4 [-34.4, +21.4] | inconclusive | -17.2 [-71.2, +25.9] | inconclusive | 447 | -17.2 [-43.7, +7.2] | -27.1 [-67, +9.4] | 525 |
-| 3 | 2 | 1 | +6.2 [-6.4, +20.5] | inconclusive | +3.5 [-18.4, +25.2] | inconclusive | 819 | -3.8 [-15.7, +8.3] | -16.1 [-38, +6] | 1,013 |
-| 3 | 2 | 3 | +9.3 [-3, +22.7] | inconclusive | +3.9 [-15.8, +24.5] | inconclusive | 1,255 | -6.1 [-17.1, +4.3] | -19 [-36.9, -1.4] | 1,555 |
-| 3 | 3 | 0 | -11.3 [-32.8, +9.9] | inconclusive | -0.2 [-40.2, +47.1] | inconclusive | 402 | -12.2 [-38.5, +18.8] | -25.4 [-64.8, +18.7] | 435 |
-| 3 | 3 | 1 | -4.5 [-22.9, +16.6] | inconclusive | -9.4 [-47.3, +33] | inconclusive | 698 | -14.7 [-26.5, -1.5] | -21.9 [-42.9, -0] | 858 |
-| 3 | 3 | 3 | -7.3 [-17.5, +2.6] | dead | -18.7 [-36, +0.5] | inconclusive | 1,105 | -15.9 [-29.4, -1.2] | -30.1 [-55.7, -4.4] | 1,370 |
-| 5 | 2 | 0 | -4.6 [-32.5, +21.2] | inconclusive | +7.7 [-32.2, +40.8] | inconclusive | 265 | -20.3 [-70.2, +26.2] | -28.3 [-94.7, +39.5] | 329 |
-| 5 | 2 | 1 | +3.8 [-15.4, +27.3] | inconclusive | +32.3 [-13.4, +81.2] | inconclusive | 460 | -11.7 [-32.9, +9.2] | -27.3 [-67.9, +8.8] | 707 |
-| 5 | 2 | 3 | -2.1 [-17.5, +14.1] | dead | +4.7 [-15.8, +27.1] | inconclusive | 794 | -9.8 [-27.2, +7.1] | -31.4 [-57.4, -7.1] | 1,146 |
-| 5 | 3 | 0 | +17.1 [-4.8, +41.7] | inconclusive | +30.2 [-26.9, +82] | inconclusive | 253 | -15.5 [-59.1, +23.9] | -10.3 [-73.5, +48.2] | 296 |
-| 5 | 3 | 1 | +3 [-13.3, +23] | inconclusive | +12.2 [-33.5, +58.8] | inconclusive | 431 | -4 [-20.3, +15.6] | -13.6 [-47.4, +22.7] | 613 |
-| 5 | 3 | 3 | -4.9 [-23.1, +13] | inconclusive | -15 [-45.4, +17.6] | inconclusive | 720 | -18.3 [-38.7, +2.9] | -32.6 [-66.2, -4.1] | 1,025 |
-| 10 | 2 | 0 | +0.6 (no CI) | no CI (too few dates) | -27.1 (no CI) | no CI (too few dates) | 115 | -18.4 (no CI) | -58.3 (no CI) | 128 |
-| 10 | 2 | 1 | +10.6 [-42.5, +67] | inconclusive | -18.4 [-127, +77.8] | inconclusive | 195 | +5.5 [-25.5, +46.6] | -31.4 [-70.7, +12.9] | 316 |
-| 10 | 2 | 3 | -2.8 [-40.2, +30] | inconclusive | -16.4 [-80.5, +39.3] | inconclusive | 301 | -11.9 [-30.2, +7.9] | -47 [-72.5, -18.6] | 562 |
-| 10 | 3 | 0 | +20.4 (no CI) | no CI (too few dates) | +31.4 (no CI) | no CI (too few dates) | 120 | -15.3 (no CI) | -66.6 (no CI) | 131 |
-| 10 | 3 | 1 | +12.6 [-33, +58.9] | inconclusive | +8.9 [-91.1, +83.5] | inconclusive | 198 | +10.3 [-25.1, +52.7] | -15.8 [-69.9, +49.8] | 289 |
-| 10 | 3 | 3 | +10.4 [-25.8, +44] | inconclusive | -1.9 [-102.8, +83.7] | inconclusive | 316 | -1.5 [-30.5, +26.3] | -29.5 [-62.5, +3.6] | 522 |
+| L | R | Δt | bull 5d | bull 5d reading | bull 10d | bull 10d reading | bull dates | bear 5d | bear 5d reading | bear 10d | bear 10d reading | bear dates |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 3 | 2 | 0 | -3.9 [-34.7, +21.6] | inconclusive | -17.2 [-71.0, +26.0] | inconclusive | 447 | -15.0 [-40.1, +6.3] | inconclusive | -25.4 [-63.2, +9.3] | inconclusive | 526 |
+| 3 | 2 | 1 | +6.4 [-6.2, +20.7] | inconclusive | +4.0 [-17.7, +25.5] | inconclusive | 819 | -3.4 [-15.7, +8.8] | dead | -16.2 [-38.2, +6.0] | inconclusive | 1,013 |
+| 3 | 2 | 3 | +9.4 [-3.1, +22.6] | inconclusive | +4.0 [-15.5, +24.9] | inconclusive | 1,256 | -5.8 [-16.9, +4.5] | dead | -19.2 [-37.0, -1.5] | excludes 0, below cost | 1,555 |
+| 3 | 3 | 0 | -11.1 [-32.9, +10.5] | inconclusive | +0.1 [-39.7, +47.5] | inconclusive | 402 | -10.6 [-35.4, +18.9] | inconclusive | -23.6 [-61.3, +17.6] | inconclusive | 435 |
+| 3 | 3 | 1 | -4.3 [-22.7, +16.9] | inconclusive | -9.3 [-47.2, +33.2] | inconclusive | 698 | -13.4 [-24.6, -0.9] | excludes 0, below cost | -20.6 [-40.7, +0.2] | inconclusive | 857 |
+| 3 | 3 | 3 | -7.4 [-18.2, +2.8] | dead | -18.7 [-35.8, +0.4] | inconclusive | 1,106 | -15.5 [-28.4, -1.1] | excludes 0, below cost | -30.1 [-55.0, -4.8] | excludes 0, below cost | 1,370 |
+| 5 | 2 | 0 | -5.2 [-32.9, +20.1] | inconclusive | +6.7 [-33.3, +39.6] | inconclusive | 265 | -15.0 [-58.3, +25.3] | inconclusive | -25.1 [-88.5, +39.1] | inconclusive | 329 |
+| 5 | 2 | 1 | +3.5 [-15.6, +27.0] | inconclusive | +31.9 [-13.6, +80.6] | inconclusive | 460 | -10.3 [-32.0, +10.3] | inconclusive | -26.6 [-67.3, +9.2] | inconclusive | 707 |
+| 5 | 2 | 3 | -1.8 [-17.4, +14.5] | dead | +4.7 [-15.7, +26.9] | inconclusive | 794 | -9.3 [-26.6, +7.6] | inconclusive | -31.3 [-57.0, -7.1] | excludes 0, below cost | 1,147 |
+| 5 | 3 | 0 | +17.2 [-4.8, +41.6] | inconclusive | +29.9 [-27.6, +81.9] | inconclusive | 253 | -5.8 [-35.8, +23.9] | inconclusive | +1.0 [-49.6, +48.2] | inconclusive | 296 |
+| 5 | 3 | 1 | +3.3 [-13.1, +23.3] | inconclusive | +12.1 [-33.8, +58.9] | inconclusive | 431 | +0.1 [-17.2, +19.4] | dead | -9.5 [-39.4, +23.4] | inconclusive | 613 |
+| 5 | 3 | 3 | -4.7 [-22.8, +13.0] | inconclusive | -15.0 [-45.2, +17.9] | inconclusive | 720 | -17.5 [-36.9, +3.1] | inconclusive | -32.0 [-64.7, -4.1] | excludes 0, below cost | 1,026 |
+| 10 | 2 | 0 | +0.9 (no CI) | no CI (too few dates) | -27.5 (no CI) | no CI (too few dates) | 115 | -18.7 (no CI) | no CI (too few dates) | -58.7 (no CI) | no CI (too few dates) | 128 |
+| 10 | 2 | 1 | +11.0 [-41.5, +66.8] | inconclusive | -18.3 [-126.1, +78.2] | inconclusive | 195 | +5.9 [-25.0, +46.8] | inconclusive | -31.1 [-70.5, +13.7] | inconclusive | 316 |
+| 10 | 2 | 3 | -2.0 [-39.7, +30.5] | inconclusive | -15.6 [-79.8, +40.2] | inconclusive | 301 | -11.6 [-29.6, +7.8] | inconclusive | -46.9 [-72.6, -18.4] | alive | 563 |
+| 10 | 3 | 0 | +20.7 (no CI) | no CI (too few dates) | +31.4 (no CI) | no CI (too few dates) | 120 | -15.5 (no CI) | no CI (too few dates) | -67.1 (no CI) | no CI (too few dates) | 131 |
+| 10 | 3 | 1 | +12.8 [-32.8, +59.2] | inconclusive | +8.9 [-91.1, +83.6] | inconclusive | 198 | +9.8 [-26.2, +52.8] | inconclusive | -17.7 [-73.8, +50.3] | inconclusive | 289 |
+| 10 | 3 | 3 | +10.4 [-25.7, +43.9] | inconclusive | -1.8 [-102.6, +83.6] | inconclusive | 316 | -2.4 [-31.2, +25.5] | inconclusive | -31.0 [-64.9, +2.9] | inconclusive | 523 |
 

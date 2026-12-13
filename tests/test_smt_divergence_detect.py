@@ -405,3 +405,28 @@ def test_delisted_flags_listing_needs_recorded_delisting_near_last_bar():
                            index=["gone", "gap", "alive"])
     f = sd.delisted_flags_listing(close, listing)
     assert f.tolist() == [True, False, False]
+
+
+def test_relative_return_fund_leg_stops_at_delisting():
+    # stock trades bars 0-2 then delists; fund keeps rising after
+    close = np.array([[10.0], [10.0], [11.0], [np.nan], [np.nan]])
+    fund = np.array([[100.0], [100.0], [101.0], [110.0], [120.0]])
+    beta = np.ones((5, 1))
+    r = event_relative_returns(close, fund, beta, np.array([0]), np.array([0]), 3,
+                               delisted=np.array([True]))
+    # entry bar 1; stock exits at bar 2 (+10%); fund leg also ends at bar 2 (+1%)
+    assert np.isclose(r[0], 0.10 - 0.01)
+    # not flagged: the stock leg stays NaN, nothing is filled
+    r2 = event_relative_returns(close, fund, beta, np.array([0]), np.array([0]), 3)
+    assert np.isnan(r2[0])
+
+
+def test_liquid_mask_skips_ticker_without_a_bar_before_month_start():
+    idx = pd.bdate_range("2020-01-01", "2020-04-30")
+    close = pd.DataFrame(10.0, index=idx, columns=["big", "small"])
+    vol = pd.DataFrame({"big": 1000.0, "small": 1.0}, index=idx)
+    close.loc[idx >= "2020-03-09", "big"] = np.nan  # delists early March
+    m = sd.liquid_member_mask(close, vol, top=1, window=60, min_periods=10)
+    assert m.loc["2020-03", "big"].all()        # still traded on Feb 28
+    assert not m.loc["2020-04", "big"].any()    # gone by March 31: no April slot
+    assert m.loc["2020-04", "small"].all()
