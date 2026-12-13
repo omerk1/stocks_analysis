@@ -332,3 +332,34 @@ def test_delisted_flags_need_membership_to_end_near_last_bar():
     }
     flags = sd.delisted_flags(close, intervals)
     assert flags.to_dict() == {"GONE": True, "GAP": False, "LIVE": False}
+
+
+from src.signals.smt_divergence.outcomes import event_relative_returns, trailing_beta  # noqa: E402
+
+
+def test_trailing_beta_recovers_known_beta_and_is_trailing():
+    rng = np.random.default_rng(1)
+    n = 400
+    rb = rng.normal(0, 0.01, n)
+    ra = 1.5 * rb + rng.normal(0, 0.002, n)
+    b = pd.DataFrame({"x": 100 * np.cumprod(1 + rb)})
+    a = pd.DataFrame({"x": 100 * np.cumprod(1 + ra)})
+    beta = trailing_beta(a, b, window=252, min_periods=126)
+    assert beta["x"].iloc[:126].isna().all()  # warmup stays NaN
+    assert abs(beta["x"].iloc[-1] - 1.5) < 0.05
+    # changing the future does not move today's beta
+    a2 = a.copy()
+    a2.iloc[300:] *= 3
+    beta2 = trailing_beta(a2, b, window=252, min_periods=126)
+    pd.testing.assert_series_equal(beta["x"].iloc[:300], beta2["x"].iloc[:300])
+
+
+def test_relative_return_nets_beta_times_fund_from_entry():
+    close = np.array([[10.0], [10.0], [11.0], [12.1]])
+    fund = np.array([[100.0], [100.0], [105.0], [110.25]])
+    beta = np.full((4, 1), 2.0)
+    r = event_relative_returns(close, fund, beta, np.array([0]), np.array([0]), 2)
+    # entry at bar 1: stock +21%, fund +10.25%, beta 2 -> 0.21 - 0.205
+    assert np.isclose(r[0], 0.21 - 2 * 0.1025)
+    r_late = event_relative_returns(close, fund, beta, np.array([2]), np.array([0]), 2)
+    assert np.isnan(r_late[0])

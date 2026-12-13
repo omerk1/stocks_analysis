@@ -18,7 +18,9 @@ import pandas as pd
 from src.signals.smt_divergence import data as sd
 from src.signals.smt_divergence.compare import matched_delta, pooled_delta
 from src.signals.smt_divergence.detect import SmtParams, detect_pairs, true_range_atr
-from src.signals.smt_divergence.outcomes import ENTRY_LAG, event_forward_returns, wide_forward_returns
+from src.signals.smt_divergence.outcomes import (
+    ENTRY_LAG, event_forward_returns, event_relative_returns, trailing_beta, wide_forward_returns,
+)
 
 RESULTS = Path("docs/features/smt-divergence/results")
 GRID = list(itertools.product([3, 5, 10], [2, 3], [0, 1, 3]))  # L, R, dt
@@ -37,6 +39,8 @@ class Family:
     member: pd.DataFrame  # wide bool: A counts on this date
     spy_close: pd.Series | None = None  # for excess returns (stock families)
     a_delisted: np.ndarray | None = None  # per column: exits at its last close (outcomes.py)
+    b_close: pd.DataFrame | None = None  # stock vs fund: each column's own fund, for fund-relative returns
+    beta: pd.DataFrame | None = None  # trailing 252-day beta of A on B (outcomes.trailing_beta)
 
 
 @dataclass
@@ -91,7 +95,8 @@ def build_families(panel: Panel) -> list[Family]:
     fr = _pair_frames(panel, have, [fund[s] for s in have], have)
     fams.append(Family("stock_vs_fund", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"],
                        fr["a_close"], fr["a_atr"], smember[have], panel.bars["close"]["SPY"],
-                       delisted[have].to_numpy()))
+                       delisted[have].to_numpy(), fr["b_close"],
+                       trailing_beta(fr["a_close"], fr["b_close"])))
     # stock vs SPY
     fr = _pair_frames(panel, panel.stocks, ["SPY"] * len(panel.stocks), panel.stocks)
     fams.append(Family("stock_vs_spy", fr["a_low"], fr["b_low"], fr["a_high"], fr["b_high"],
@@ -137,6 +142,11 @@ def events(fam: Family, params: SmtParams) -> pd.DataFrame:
         if ex is not None:
             ev[f"exret_{h}"] = ex
             ev[f"exret_{h}_atr"] = ex / ev["atr_pct"].to_numpy()
+        if fam.b_close is not None:
+            rel = event_relative_returns(close, fam.b_close.to_numpy(), fam.beta.to_numpy(), s, c, h,
+                                         fam.a_delisted)
+            ev[f"relret_{h}"] = rel
+            ev[f"relret_{h}_atr"] = rel / ev["atr_pct"].to_numpy()
     return ev.reset_index(drop=True)
 
 
@@ -372,6 +382,22 @@ COST_BPS = 10  # round trip, large caps (moving-averages DESIGN §6.10 tiers)
 BAND_BPS = 20  # draft kill band (DESIGN.md, "Hypothesis and draft kill criterion")
 
 
+def reading(d, bear: bool) -> tuple[str, float, float]:
+    """Three-verdict reading of a bps Delta, in the signal's own direction (a
+    bear signal is a short, so its gain is -delta), with the CI ends in that
+    direction. Dead first: a CI wholly inside the band rules out an effect
+    big enough to matter (CLAUDE.md three-verdict rule), even if it also
+    clears the cost."""
+    sgn = -1.0 if bear else 1.0
+    lo_dir, hi_dir = sorted((sgn * d.lo, sgn * d.hi))
+    verdict = ("no CI (too few dates)" if np.isnan(d.lo) else
+               "dead" if (-BAND_BPS < lo_dir and hi_dir < BAND_BPS) else
+               "alive" if lo_dir > COST_BPS else
+               "works against the signal" if hi_dir < 0 else
+               "excludes 0, below cost" if lo_dir > 0 else "inconclusive")
+    return verdict, lo_dir, hi_dir
+
+
 def _rs_rank(panel: Panel) -> pd.DataFrame:
     """Cross-sectional percentile of the trailing 126-bar total return among
     members on each date (known at that date's close)."""
@@ -432,18 +458,8 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
                         "C2r dates": f"{c3.n_dates:,}", "C2r matched": f"{c3.coverage:.0%}"}
                 rows.append(line)
                 n_smt = int(e.sum())
-                # verdict on the headline control (C2r), in the signal's own
-                # direction (a bear signal is a short, so its gain is -delta).
-                # Dead first: a CI wholly inside the band rules out an effect
-                # big enough to matter (CLAUDE.md three-verdict rule), even if
-                # it also clears the cost.
-                sgn = -1.0 if vname.startswith("bear") else 1.0
-                lo_dir, hi_dir = sorted((sgn * c3b.lo, sgn * c3b.hi))
-                verdict = ("no CI (too few dates)" if np.isnan(c3b.lo) else
-                           "dead" if (-BAND_BPS < lo_dir and hi_dir < BAND_BPS) else
-                           "alive" if lo_dir > COST_BPS else
-                           "works against the signal" if hi_dir < 0 else
-                           "excludes 0, below cost" if lo_dir > 0 else "inconclusive")
+                # verdict on the headline control (C2r), see reading()
+                verdict, lo_dir, hi_dir = reading(c3b, vname.startswith("bear"))
                 raw_rows.append({"family": fam.name, "variant": vname, "h": h,
                                  "C2 delta (bps)": f"{c2b.estimate:+.1f}",
                                  "C2 95% CI (bps)": f"[{c2b.lo:+.1f}, {c2b.hi:+.1f}]",
@@ -517,12 +533,16 @@ def measure(params: SmtParams | None = None, families=("index", "stock_vs_fund",
 
 
 
-def _c2r(ev: pd.DataFrame, rs_np: np.ndarray, rs_pos: dict, h: int, bps: bool = False):
+def _c2r(ev: pd.DataFrame, rs_np: np.ndarray, rs_pos: dict, h: int, bps: bool = False,
+         outcome: str = "exret"):
+    """C2r matched delta (date x relative-strength third). `outcome` picks
+    the return: "exret" (in excess of SPY) or "relret" (minus beta x the
+    stock's own fund)."""
     cpos = np.array([rs_pos.get(c, -1) for c in ev["column"]])
     r = np.where(cpos >= 0, rs_np[ev["signal"].to_numpy(), np.maximum(cpos, 0)], np.nan)
     bucket = np.floor(np.clip(r, 0, 0.9999) * 3)
     d = ev["signal_date"].to_numpy()
-    y = ev[f"exret_{h}"].to_numpy() * 1e4 if bps else ev[f"exret_{h}_atr"].to_numpy()
+    y = ev[f"{outcome}_{h}"].to_numpy() * 1e4 if bps else ev[f"{outcome}_{h}_atr"].to_numpy()
     y = np.where(np.isnan(bucket), np.nan, y)
     key = (pd.Series(d).astype(str) + "|" + pd.Series(bucket).astype(str)).to_numpy()
     return matched_delta(y, ev["is_smt"].to_numpy(), key, d)

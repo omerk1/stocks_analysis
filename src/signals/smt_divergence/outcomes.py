@@ -64,3 +64,32 @@ def wide_forward_returns(
         return r, None
     rb = bench.shift(-ENTRY_LAG - h) / bench.shift(-ENTRY_LAG) - 1
     return r, r.sub(rb, axis=0)
+
+
+def trailing_beta(a_close: pd.DataFrame, b_close: pd.DataFrame, window: int = 252,
+                  min_periods: int = 126) -> pd.DataFrame:
+    """Per column, the OLS beta of A's daily returns on B's over the trailing
+    `window` bars ending at (and including) each date: known at that close,
+    so it can be used at a signal on that date. NaN until `min_periods`
+    paired returns exist."""
+    ra = a_close.pct_change(fill_method=None)
+    rb = b_close.pct_change(fill_method=None)
+    both = ra.notna() & rb.notna()
+    ra, rb = ra.where(both), rb.where(both)
+    cov = ra.rolling(window, min_periods=min_periods).cov(rb)
+    var = rb.rolling(window, min_periods=min_periods).var()
+    return cov / var.where(var > 0)
+
+
+def event_relative_returns(
+    close: np.ndarray, bench: np.ndarray, beta: np.ndarray, signal: np.ndarray, col: np.ndarray,
+    h: int, delisted: np.ndarray | None = None,
+) -> np.ndarray:
+    """h-bar return of close[:, col] from the entry close, minus beta x the
+    same-window return of bench[:, col] (a 2-D close frame aligned
+    column-by-column with `close`: each stock's own fund), beta taken at the
+    signal row. The stock side gets the delisting exit; the fund does not
+    delist."""
+    r, _ = event_forward_returns(close, signal, col, h, delisted=delisted)
+    rb, _ = event_forward_returns(bench, signal, col, h)
+    return r - beta[signal, col] * rb

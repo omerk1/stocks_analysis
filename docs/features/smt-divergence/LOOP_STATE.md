@@ -65,3 +65,29 @@ iteration, committed after each.
   findings summary should say "inconclusive, no pre-registration warranted
   for the SMT reading"; the L=10 "diverged stock lags" lead could be a
   separate, later idea (owner's call), not part of this PR.
+
+## Power loop (2026-12-13)
+
+Branch `smt-divergence-power` (from `smt-divergence`, PR base `smt-divergence`).
+Goal: a firmer verdict for the stock-vs-fund bullish idea, plus a draft
+pre-registration for the "diverged stock lags" lead. Code for the reruns:
+`src/signals/smt_divergence/power.py` (one subcommand per look).
+
+| step | what | status |
+|---|---|---|
+| 1 | fund-relative outcome (minus beta × own fund) | done 2026-12-13 |
+| 2 | earnings check | next |
+| 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | |
+| 4 | delisting gap: count, fill via existing Tiingo tools if possible | |
+| 5 | final measurement on the best-powered combination + grid plateau | |
+| 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | |
+| 7 | review, done.md, PR, stop | |
+
+Notes:
+- Step 1: `outcomes.trailing_beta` (252 bars, min 126, known at the signal
+  close) and `outcomes.event_relative_returns`; `Family` carries `b_close`
+  and `beta` for stock vs fund; events gain `relret_{h}` / `relret_{h}_atr`.
+  Verdict logic factored into `explore.reading()`. Spread only −12%, so the
+  outcome alone won't settle the bullish cell; bear 5d reads dead. For step 5,
+  CI width decides: fund-relative is narrower at 10/20d, ex-SPY at bull 5d.
+  Runs take ~45 s (`venv/bin/python` in the main checkout).
