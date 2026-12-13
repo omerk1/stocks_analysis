@@ -7,6 +7,7 @@ docs/features/smt-divergence/results/.
     python -m src.signals.smt_divergence.power earnings
     python -m src.signals.smt_divergence.power liquid
     python -m src.signals.smt_divergence.power delisting-gap
+    python -m src.signals.smt_divergence.power final
 """
 
 from __future__ import annotations
@@ -20,8 +21,10 @@ from src.foundation.market_common.price_basis import PriceBasis, resolve_sources
 from src.signals.smt_divergence import data as sd
 from src.signals.smt_divergence.detect import SmtParams, true_range_atr
 from src.signals.smt_divergence.outcomes import trailing_beta
+from dataclasses import replace
+
 from src.signals.smt_divergence.explore import (
-    BAND_BPS, COST_BPS, ENTRY_LAG, HORIZONS, RESULTS, Family, _c2r, _md_table, _rs_rank, _variant_rows, build_families,
+    GRID, BAND_BPS, COST_BPS, ENTRY_LAG, HORIZONS, RESULTS, Family, _c2r, _md_table, _rs_rank, _variant_rows, build_families,
     events, load_panel, reading, shape,
 )
 
@@ -303,6 +306,74 @@ def liquid() -> str:
     return "\n".join(out)
 
 
+def final() -> str:
+    """The best-powered combination (liquid universe, fund-relative outcome,
+    chosen in steps 1-3 by CI width): the main cells with costs and shape,
+    then the fixed 18-setting grid as the plateau check."""
+    fam, rs, counts = liquid_family()
+    rs_pos = {c: i for i, c in enumerate(rs.columns)}
+    rs_np = rs.to_numpy()
+    ev = events(fam, SmtParams())
+    rows, cost_rows, shape_rows = [], [], []
+    for vname, vdf in _variant_rows(ev).items():
+        vdf = vdf.reset_index(drop=True)
+        e = vdf["is_smt"].to_numpy()
+        bear = vname.startswith("bear")
+        for h in HORIZONS:
+            res = _c2r(vdf, rs_np, rs_pos, h, bps=True, outcome="relret")
+            atr = _c2r(vdf, rs_np, rs_pos, h, outcome="relret")
+            verdict, lo_dir, hi_dir = reading(res, bear)
+            rows.append({"variant": vname, "h": h, "delta (bps)": _cell(res),
+                         "delta (ATR)": f"{atr.estimate:+.3f} [{atr.lo:+.3f}, {atr.hi:+.3f}]",
+                         "events": f"{res.n_events:,}", "dates": f"{res.n_dates:,}",
+                         "matched": f"{res.coverage:.0%}", "reading": verdict})
+            if h == 10:
+                for cost in (COST_BPS, 2 * COST_BPS):
+                    cost_rows.append({"variant": vname, "signals/yr": f"{e.sum() / 12:,.0f}",
+                                      "cost/trade (bps)": cost,
+                                      "net at CI low (bps)": f"{lo_dir - cost:+.0f}",
+                                      "net at CI high (bps)": f"{hi_dir - cost:+.0f}"})
+                for label, sub in (("smt", vdf[e]), ("control", vdf[~e])):
+                    shape_rows.append({"variant": vname, "set": label,
+                                       **shape(sub["relret_10_atr"], sub["signal_date"])})
+    grid_rows = []
+    for L, R, dt in GRID:
+        gev = events(fam, replace(SmtParams(), left=L, right=R, match_window=dt))
+        line = {"L": L, "R": R, "Δt": dt}
+        for vname, kind in (("bull", "low"), ("bear", "high")):
+            sub = gev[gev["kind"] == kind].reset_index(drop=True)
+            for h in (5, 10):
+                res = _c2r(sub, rs_np, rs_pos, h, bps=True, outcome="relret")
+                line[f"{vname} {h}d"] = _cell(res).replace(".0", "")
+                if vname == "bull":
+                    line[f"bull {h}d reading"] = reading(res, False)[0]
+            line[f"{vname} dates"] = f"{res.n_dates:,}"
+        grid_rows.append(line)
+    out = [
+        "# Final measurement: liquid universe, fund-relative outcome (power loop step 5)", "",
+        "Exploration only; nothing here is a finding. Chosen by CI width in steps 1–3, not by the "
+        "estimate: the point-in-time liquid top-1,000 universe (`liquid_universe.md`, survivorship "
+        "caveat there) and the outcome net of beta × the stock's own fund (`fund_relative.md`). "
+        "Stock vs industry/sector fund, C2r match (date × relative-strength third), 95% CI by block "
+        "bootstrap over dates (blocks of 40 event dates). Reading as before: dead = whole CI inside "
+        f"±{BAND_BPS} bps; alive = whole CI beyond the {COST_BPS} bps cost in the signal's direction "
+        "(bear as a short).", "",
+        "## Main cells (default L=5, R=2, Δt=3)", "", _md_table(pd.DataFrame(rows)), "",
+        "## Costs (10-day horizon)", "",
+        f"CI ends in the signal's own direction minus the cost per trade. {COST_BPS} bps is the "
+        f"large-cap tier; this universe reaches into mid caps, so {2 * COST_BPS} bps is shown too.", "",
+        _md_table(pd.DataFrame(cost_rows)), "",
+        "## Distribution shape, 10-day fund-relative return in ATR (description only)", "",
+        _md_table(pd.DataFrame(shape_rows)), "",
+        "## Plateau check: the fixed 18-setting grid", "",
+        "Bps, fund-relative, C2r. Bear: a working signal is negative. The bullish reading is shown "
+        "per cell; the question is whether neighbours agree, not which cell is best. Dates = "
+        "matched dates at 10 days.", "",
+        _md_table(pd.DataFrame(grid_rows)), "",
+    ]
+    return "\n".join(out)
+
+
 def delisting_gap() -> str:
     """Index members 2010-2021 with no total-return bars, how many member-days
     they are, and what the existing Tiingo ingest decided about each
@@ -355,7 +426,8 @@ def delisting_gap() -> str:
 COMMANDS = {"fund-relative": ("fund_relative.md", fund_relative),
             "earnings": ("earnings.md", earnings),
             "liquid": ("liquid_universe.md", liquid),
-            "delisting-gap": ("delisting_gap.md", delisting_gap)}
+            "delisting-gap": ("delisting_gap.md", delisting_gap),
+            "final": ("final.md", final)}
 
 
 def main() -> None:

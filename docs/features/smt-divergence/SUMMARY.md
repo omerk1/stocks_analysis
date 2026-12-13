@@ -1,33 +1,49 @@
 # SMT divergence on daily bars: what the exploration found
 
-**Exploration only (2010–2021, nothing after 2021 read). No finding, no
-pre-registration.** Design: `DESIGN.md`. Every look: `EXPLORATION_LOG.md`.
-Numbers: `results/`.
+**Exploration only (2010–2021, nothing after 2021 read). No finding.** Design:
+`DESIGN.md`. Every look: `EXPLORATION_LOG.md`. Numbers: `results/`. A draft
+pre-registration for the one lead that held up: `PREREGISTRATION.md`.
 
 ## The question
 
 When a stock makes a lower swing low while its industry or sector fund holds
 a higher one, does the stock do better over the next 5–20 days than when the
-fund broke down too? (The daily-bar version of the intraday "SMT divergence"
-idea; the intraday version needs minute data from before 2022 that this repo
-doesn't have.)
+fund broke down too? And the bearish mirror: a higher high the fund doesn't
+confirm. (The daily-bar version of the intraday "SMT divergence" idea; the
+intraday version needs minute data from before 2022 that this repo doesn't
+have.)
 
-## Answer: no sign of it, and not enough data to rule it out
+## Answer
 
-- **Main cell**, stock vs fund, bullish, 10-day return in excess of SPY,
-  matched on signal date and relative-strength third: **−7 bps, 95% CI
-  [−47, +32]**, 562 distinct dates, 67% of events matched. Inconclusive by
-  the three-verdict rule: the CI includes 0 but reaches past ±20 bps.
-- 5 days is the closest to ruled out: +6 bps [−9, +21], just past the band.
-- **No plateau.** Over the fixed grid of 18 settings (swing lookback 3/5/10,
-  confirmation 2/3, pairing window 0/1/3) the sign flips between neighbours.
-- Costs: about 440 signals a year; at 10 bps a trade the 10-day CI runs
-  from −57 to +22 bps net.
-- CIs: block bootstrap over dates, blocks of 40 event dates; cells with
-  fewer than 5 blocks (under ~200 dates) get no CI rather than a falsely
-  tight one.
-- Hit rate 50.2%, win/loss 1.00, skew −0.48 for the SMT events at 10 days
-  (control 50.9%, 1.04, +0.72): nothing in the shape either.
+**Bullish: no sign of it. Ruled out at 5 days, not ruled out at 10–20.**
+Best-powered setup (`results/final.md`): the point-in-time liquid top-1,000
+universe, outcome = the stock's return minus beta × its own fund's, matched
+on signal date and relative-strength third.
+
+| cell | delta (bps, 95% CI) | dates | reading |
+|---|---|---|---|
+| bullish, 5 days | −2 [−18, +14] | 797 | dead (whole CI inside ±20 bps) |
+| bullish, 10 days | +5 [−16, +27] | 794 | inconclusive, just past the band |
+| bullish, 20 days | +4 [−29, +37] | 793 | inconclusive |
+| bearish, 10 days | −31 [−57, −7] | 1,146 | stock trails its fund; as a short, not shown to clear cost |
+
+- **No bullish plateau.** Over the fixed 18-setting grid the bullish delta
+  stays near zero along the well-populated settings and never forms a
+  positive patch.
+- **The bearish side has a plateau.** At 10 days the bearish delta is
+  negative in 16 of 18 settings (−10 to −67 bps), with the CI below 0 in 6
+  neighbouring ones. As a short at the default setting: +31 [+7, +57] bps
+  gross, net [−3, +47] at 10 bps a trade, [−13, +37] at 20 bps; about 940
+  signals a year. It's the one lead carried forward (draft pre-registration).
+- Earlier, on the S&P 500 / Nasdaq-100 universe with returns in excess of
+  SPY, every cell was inconclusive (10-day bullish −7 [−47, +32], 562
+  dates). Each power step narrowed that: the fund-relative outcome cut the
+  event-level spread ~12% (`results/fund_relative.md`); the liquid universe
+  added ~40% more matched dates (`results/liquid_universe.md`).
+- Earnings don't explain it: SMT lows fall on earnings slightly more often
+  than control lows (13% vs 9–11%), and removing them changes no reading
+  (`results/earnings.md`).
+- Shape (description only): hit rates 49–50%, win/loss ~1.0 on both sides.
 
 ## Why some families can't be tested
 
@@ -41,40 +57,30 @@ doesn't have.)
   sector usually means the same fund, so the same B verdict. Dropped for
   date × relative strength, disclosed in `results/measurement.md`.
 
-## Leads, not findings
-
-- **"A stock that just diverged from its fund lags, either way."** With the
-  10-bar swing lookback, both bullish and bearish SMT events trail their
-  controls by ~40–50 bps at 10 days (the two settings with a ±3-bar pairing
-  window, CIs below 0, 196–355 dates; the neighbours with a narrower window
-  have too few dates for a CI). It sits at the edge of the grid on the
-  fewest dates, and it's the opposite of the bullish reading. A separate
-  idea if ever picked up.
-- **Panics:** SMT stocks trailed their controls by 0.65 ATR when VIX was
-  above VIX3M, on 30 dates (too few for a CI); one of ~16 context splits.
-  Noise unless something independent points the same way.
-
 ## Limits
 
-- About 473 index members a day have bars, against roughly 600 expected:
-  delisted names without Tiingo bars are missing (the same gap the
-  divergence study logged).
-- Delisted stocks that do have bars exit at their last close (62 of the 83
-  stocks whose data ends before 2021; the other 21 were still index members
-  when their data stopped, so their later windows are left out). The last
-  close understates the loss when a stock is cancelled near zero.
+- **Survivorship.** The liquid universe draws from the 4,145 common stocks
+  with total-return bars (of 11,930 listed); only 70 of its 1,841 names are
+  flagged delisted, so it leans to survivors. The index universe misses 98 of
+  794 members (7.2% of member-days, 71 a day in 2010 down to 9 in 2021),
+  which the existing Tiingo ingest has already ruled out
+  (`results/delisting_gap.md`). Same-date matching puts the bias on both
+  sides, not into the delta directly.
+- Delisted stocks that do have bars exit at their last close, which
+  understates the loss when a stock is cancelled near zero.
 - Sector and industry are today's classification, not point-in-time.
-- Not checked: whether earnings news behind stock-specific lows cancels a
-  bounce.
-- Intraday SMT (the original design) remains untested; it would need bought
-  minute history from before 2022.
+- The liquid universe reaches into mid caps, where 10 bps a trade is low.
+- Intraday SMT (the original design) remains untested.
 
 ## Code
 
 `src/signals/smt_divergence/`: `detect.py` (vectorised fractal swings and
 pairing; the signal is dated when the later of the two assets' swings is
-confirmed), `outcomes.py` (forward returns, the one-bar lag), `compare.py`
-(matched delta, block bootstrap over dates), `data.py` (loading, capped at
-2021-12-31), `explore.py` (the runs:
-`python -m src.signals.smt_divergence.explore {data-analysis,baseline,measure,grid}`).
+confirmed), `outcomes.py` (forward returns with the one-bar lag, trailing
+beta, fund-relative returns), `compare.py` (matched delta, block bootstrap
+over dates), `data.py` (loading capped at 2021-12-31, the liquid universe),
+`explore.py` (first pass:
+`python -m src.signals.smt_divergence.explore {data-analysis,baseline,measure,grid}`),
+`power.py` (power pass:
+`python -m src.signals.smt_divergence.power {fund-relative,earnings,liquid,delisting-gap,final}`).
 Tests: `tests/test_smt_divergence_detect.py`.

@@ -79,8 +79,8 @@ pre-registration for the "diverged stock lags" lead. Code for the reruns:
 | 2 | earnings check | done 2026-12-13 |
 | 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | done 2026-12-13 |
 | 4 | delisting gap: count, fill via existing Tiingo tools if possible | done 2026-12-13 (no fetch possible) |
-| 5 | final measurement on the best-powered combination + grid plateau | next |
-| 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | |
+| 5 | final measurement on the best-powered combination + grid plateau | done 2026-12-13 |
+| 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | next |
 | 7 | review, done.md, PR, stop | |
 
 Notes:
@@ -108,3 +108,9 @@ Notes:
   `no_reference_name` members. Step 5: liquid universe + fund-relative
   outcome (narrowest CIs: bull 5d width 32, 10d 43); run the fixed 18-cell
   grid on it plus the cost table and shape.
+- Step 5: `power.py final` (~6 min), `results/final.md`; SUMMARY.md
+  rewritten to the current state. Bullish 5d dead, 10/20d inconclusive, no
+  plateau. Bearish 10d plateau (negative in 16/18, CI < 0 in 6). The
+  bullish half of the lag lead didn't hold in the liquid universe, so the
+  pre-registration (step 6) should name the bearish cell: stock's higher
+  high unconfirmed by its fund → trails its fund over 10 days.
