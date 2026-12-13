@@ -80,8 +80,8 @@ pre-registration for the "diverged stock lags" lead. Code for the reruns:
 | 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | done 2026-12-13 |
 | 4 | delisting gap: count, fill via existing Tiingo tools if possible | done 2026-12-13 (no fetch possible) |
 | 5 | final measurement on the best-powered combination + grid plateau | done 2026-12-13 |
-| 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | next |
-| 7 | review, done.md, PR, stop | |
+| 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | done 2026-12-13 (draft) |
+| 7 | review, done.md, PR, stop | next |
 
 Notes:
 - Step 1: `outcomes.trailing_beta` (252 bars, min 126, known at the signal
@@ -114,3 +114,8 @@ Notes:
   bullish half of the lag lead didn't hold in the liquid universe, so the
   pre-registration (step 6) should name the bearish cell: stock's higher
   high unconfirmed by its fund → trails its fund over 10 days.
+- Step 6: `PREREGISTRATION.md` drafted: one primary cell (bearish, 10d,
+  fund-relative, liquid universe, default settings), 20 bps hurdle (10
+  annotated), proposed holdout 2022-01-03 → 2026-08-18, expected CI
+  half-width ~40 bps so Inconclusive is the likely reading. Owner decides
+  whether to freeze; nothing run.
