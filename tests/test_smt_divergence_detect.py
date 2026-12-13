@@ -332,3 +332,101 @@ def test_delisted_flags_need_membership_to_end_near_last_bar():
     }
     flags = sd.delisted_flags(close, intervals)
     assert flags.to_dict() == {"GONE": True, "GAP": False, "LIVE": False}
+
+
+from src.signals.smt_divergence.outcomes import event_relative_returns, trailing_beta  # noqa: E402
+
+
+def test_trailing_beta_recovers_known_beta_and_is_trailing():
+    rng = np.random.default_rng(1)
+    n = 400
+    rb = rng.normal(0, 0.01, n)
+    ra = 1.5 * rb + rng.normal(0, 0.002, n)
+    b = pd.DataFrame({"x": 100 * np.cumprod(1 + rb)})
+    a = pd.DataFrame({"x": 100 * np.cumprod(1 + ra)})
+    beta = trailing_beta(a, b, window=252, min_periods=126)
+    assert beta["x"].iloc[:126].isna().all()  # warmup stays NaN
+    assert abs(beta["x"].iloc[-1] - 1.5) < 0.05
+    # changing the future does not move today's beta
+    a2 = a.copy()
+    a2.iloc[300:] *= 3
+    beta2 = trailing_beta(a2, b, window=252, min_periods=126)
+    pd.testing.assert_series_equal(beta["x"].iloc[:300], beta2["x"].iloc[:300])
+
+
+def test_relative_return_nets_beta_times_fund_from_entry():
+    close = np.array([[10.0], [10.0], [11.0], [12.1]])
+    fund = np.array([[100.0], [100.0], [105.0], [110.25]])
+    beta = np.full((4, 1), 2.0)
+    r = event_relative_returns(close, fund, beta, np.array([0]), np.array([0]), 2)
+    # entry at bar 1: stock +21%, fund +10.25%, beta 2 -> 0.21 - 0.205
+    assert np.isclose(r[0], 0.21 - 2 * 0.1025)
+    r_late = event_relative_returns(close, fund, beta, np.array([2]), np.array([0]), 2)
+    assert np.isnan(r_late[0])
+
+
+def test_earnings_flags_low_pad_and_forward_window():
+    from src.signals.smt_divergence.power import EARN_LOW_PAD, earnings_flags
+    earn = np.zeros((30, 2), dtype=bool)
+    earn[10 + EARN_LOW_PAD, 0] = True   # at the edge of the low pad
+    earn[18, 1] = True                  # inside col 1's forward window
+    ev = pd.DataFrame({"col": [0, 1, 1], "t2": [10, 10, 10], "signal": [12, 12, 20]})
+    at_low, in_fwd = earnings_flags(ev, earn, h=5)
+    # entry = 13; window = bars 14..18
+    assert at_low.tolist() == [True, False, False]
+    assert in_fwd.tolist() == [False, True, False]
+
+
+def test_liquid_member_mask_is_monthly_trailing_top_n():
+    idx = pd.bdate_range("2020-01-01", "2020-04-30")
+    close = pd.DataFrame(10.0, index=idx, columns=["a", "b", "c"])
+    vol = pd.DataFrame({"a": 100.0, "b": 200.0, "c": 300.0}, index=idx)
+    # c dries up from mid-February: its trailing median falls below a's by April
+    vol.loc[idx >= "2020-02-14", "c"] = 1.0
+    m = sd.liquid_member_mask(close, vol, top=2, window=20, min_periods=10)
+    jan = m.loc["2020-01"]
+    assert not jan.any().any()                       # no trailing window yet on Jan 1
+    assert m.loc["2020-02"].all().tolist() == [False, True, True]
+    assert m.loc["2020-04"].all().tolist() == [True, True, False]
+    # constant within a month
+    assert (m.loc["2020-03"].nunique() == 1).all()
+    # changing April's volume doesn't move March membership (trailing only)
+    vol2 = vol.copy()
+    vol2.loc[idx >= "2020-04-01", "a"] = 0.0
+    m2 = sd.liquid_member_mask(close, vol2, top=2, window=20, min_periods=10)
+    pd.testing.assert_frame_equal(m.loc[:"2020-03"], m2.loc[:"2020-03"])
+
+
+def test_delisted_flags_listing_needs_recorded_delisting_near_last_bar():
+    idx = pd.bdate_range("2020-01-01", "2021-12-31")
+    close = pd.DataFrame(1.0, index=idx, columns=["gone", "gap", "alive"])
+    close.loc["2020-06-01":, ["gone", "gap"]] = np.nan
+    listing = pd.DataFrame({"delisted_utc": [pd.Timestamp("2020-06-03"), pd.NaT, pd.NaT]},
+                           index=["gone", "gap", "alive"])
+    f = sd.delisted_flags_listing(close, listing)
+    assert f.tolist() == [True, False, False]
+
+
+def test_relative_return_fund_leg_stops_at_delisting():
+    # stock trades bars 0-2 then delists; fund keeps rising after
+    close = np.array([[10.0], [10.0], [11.0], [np.nan], [np.nan]])
+    fund = np.array([[100.0], [100.0], [101.0], [110.0], [120.0]])
+    beta = np.ones((5, 1))
+    r = event_relative_returns(close, fund, beta, np.array([0]), np.array([0]), 3,
+                               delisted=np.array([True]))
+    # entry bar 1; stock exits at bar 2 (+10%); fund leg also ends at bar 2 (+1%)
+    assert np.isclose(r[0], 0.10 - 0.01)
+    # not flagged: the stock leg stays NaN, nothing is filled
+    r2 = event_relative_returns(close, fund, beta, np.array([0]), np.array([0]), 3)
+    assert np.isnan(r2[0])
+
+
+def test_liquid_mask_skips_ticker_without_a_bar_before_month_start():
+    idx = pd.bdate_range("2020-01-01", "2020-04-30")
+    close = pd.DataFrame(10.0, index=idx, columns=["big", "small"])
+    vol = pd.DataFrame({"big": 1000.0, "small": 1.0}, index=idx)
+    close.loc[idx >= "2020-03-09", "big"] = np.nan  # delists early March
+    m = sd.liquid_member_mask(close, vol, top=1, window=60, min_periods=10)
+    assert m.loc["2020-03", "big"].all()        # still traded on Feb 28
+    assert not m.loc["2020-04", "big"].any()    # gone by March 31: no April slot
+    assert m.loc["2020-04", "small"].all()

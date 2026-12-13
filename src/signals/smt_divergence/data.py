@@ -63,13 +63,15 @@ def universe_tickers(raw: sqlite3.Connection) -> tuple[list[str], dict[str, list
 
 
 def load_wide(raw: sqlite3.Connection, tickers: list[str], fields=("high", "low", "close"),
-              start: str = LOAD_START, end: str = DEV_END) -> dict[str, pd.DataFrame]:
+              start: str = LOAD_START, end: str = DEV_END,
+              members: dict[str, set[str]] | None = None) -> dict[str, pd.DataFrame]:
     """Total-return OHLC as wide frames (date x ticker), each ticker from the
     one source `resolve_sources` picks (yfinance, Tiingo fallback for names
     yfinance lacks, whole-history disputes left out). `end` is capped at
-    DEV_END."""
+    DEV_END. `members` (`price_basis.source_members`) skips the per-ticker
+    source probe for callers loading thousands of tickers."""
     end = min(end, DEV_END)
-    sources = resolve_sources(raw, tickers, PriceBasis.TOTAL_RETURN, fallback=True)
+    sources = resolve_sources(raw, tickers, PriceBasis.TOTAL_RETURN, fallback=True, members=members)
     frames = []
     for source in sorted(set(sources.values())):
         names = [t for t, s in sources.items() if s == source]
@@ -139,3 +141,44 @@ def delisted_flags(close: pd.DataFrame, intervals: dict, end: str = DEV_END) -> 
         ends = [e for _, e in intervals.get(t, ()) if e != pd.Timestamp.max]
         out[t] = any(lb - pd.Timedelta(days=7) <= e <= lb + pd.Timedelta(days=31) for e in ends)
     return out
+
+
+def liquid_member_mask(close: pd.DataFrame, volume: pd.DataFrame, top: int = 1000,
+                       window: int = 60, min_periods: int = 40) -> pd.DataFrame:
+    """Point-in-time liquid universe: on the first trading day of each month,
+    the `top` tickers by median dollar volume (close x volume) over the
+    `window` bars ending the day before, among tickers with a bar that day;
+    membership holds for that month.
+    Uses trailing data only, so a ticker that later delists is in while it
+    traded. Close is total-return adjusted, so dollar volume is slightly off
+    in level for dividend payers; it only ranks names against each other."""
+    dv = (close.astype("float64") * volume.astype("float64")).where(close.notna() & (volume > 0))
+    # a ticker must still be trading on the day before the month starts: the
+    # rolling median stays defined for ~20 bars after a last bar, and a name
+    # that just delisted must not take a slot for a month with no prices
+    med = dv.rolling(window, min_periods=min_periods).median().where(dv.notna()).shift(1)
+    idx = close.index
+    first = pd.Series(idx.to_period("M"), index=idx).ne(pd.Series(idx.to_period("M"), index=idx).shift())
+    rank = med[first.to_numpy()].rank(axis=1, ascending=False, method="first")
+    pick = (rank <= top) & med[first.to_numpy()].notna()
+    return pick.reindex(idx).ffill().fillna(False).astype(bool)
+
+
+def common_stocks(raw: sqlite3.Connection) -> pd.DataFrame:
+    """Every common-stock ticker in `tickers` (listed and delisted), with
+    its delisting time where known."""
+    df = pd.read_sql_query("SELECT ticker, active, delisted_utc FROM tickers WHERE type = 'CS'", raw)
+    df["delisted_utc"] = pd.to_datetime(df["delisted_utc"], utc=True).dt.tz_localize(None).dt.normalize()
+    return df.set_index("ticker")
+
+
+def delisted_flags_listing(close: pd.DataFrame, listing: pd.DataFrame, end: str = DEV_END) -> pd.Series:
+    """Like `delisted_flags`, but from the listing table instead of index
+    membership: the bars stop before `end` and the ticker's recorded
+    delisting falls within a month of its last bar."""
+    last = close.apply(lambda s: s.last_valid_index())
+    stop = pd.Timestamp(end) - pd.Timedelta(days=10)
+    dl = listing["delisted_utc"].reindex(close.columns)
+    ok = last.notna() & (last < stop) & dl.notna()
+    near = (dl >= last - pd.Timedelta(days=7)) & (dl <= last + pd.Timedelta(days=31))
+    return (ok & near).fillna(False).astype(bool)

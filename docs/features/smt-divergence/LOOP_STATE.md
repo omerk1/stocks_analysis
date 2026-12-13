@@ -65,3 +65,64 @@ iteration, committed after each.
   findings summary should say "inconclusive, no pre-registration warranted
   for the SMT reading"; the L=10 "diverged stock lags" lead could be a
   separate, later idea (owner's call), not part of this PR.
+
+## Power loop (2026-12-13)
+
+Branch `smt-divergence-power` (from `smt-divergence`, PR base `smt-divergence`).
+Goal: a firmer verdict for the stock-vs-fund bullish idea, plus a draft
+pre-registration for the "diverged stock lags" lead. Code for the reruns:
+`src/signals/smt_divergence/power.py` (one subcommand per look).
+
+| step | what | status |
+|---|---|---|
+| 1 | fund-relative outcome (minus beta × own fund) | done 2026-12-13 |
+| 2 | earnings check | done 2026-12-13 |
+| 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | done 2026-12-13 |
+| 4 | delisting gap: count, fill via existing Tiingo tools if possible | done 2026-12-13 (no fetch possible) |
+| 5 | final measurement on the best-powered combination + grid plateau | done 2026-12-13 |
+| 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | done 2026-12-13 (draft) |
+| 7 | review, done.md, PR, stop | done 2026-12-14 |
+
+Notes:
+- Step 1: `outcomes.trailing_beta` (252 bars, min 126, known at the signal
+  close) and `outcomes.event_relative_returns`; `Family` carries `b_close`
+  and `beta` for stock vs fund; events gain `relret_{h}` / `relret_{h}_atr`.
+  Verdict logic factored into `explore.reading()`. Spread only −12%, so the
+  outcome alone won't settle the bullish cell; bear 5d reads dead. For step 5,
+  CI width decides: fund-relative is narrower at 10/20d, ex-SPY at bull 5d.
+  Runs take ~45 s (`venv/bin/python` in the main checkout).
+- Step 2: `power.py earnings` (~45 s), `results/earnings.md`. Earnings
+  confound small (SMT lows on earnings 13% vs 9–11% for controls); filtering
+  costs dates and widens CIs, so step 5 uses all events (no earnings
+  filter), with the filtered cells as a robustness line.
+- Step 3: `power.py liquid` (~5 min: `source_members` scans bars_1d once),
+  `results/liquid_universe.md`. New in `data.py`: `liquid_member_mask`,
+  `common_stocks`, `delisted_flags_listing`; `load_wide(members=...)`.
+  Best-powered so far: liquid universe + fund-relative (bull 5d dead,
+  10d width 43). Survivorship is the big caveat — step 4 decides whether
+  Tiingo can fill delisted names (that would help both universes).
+- Step 4: `power.py delisting-gap`, `results/delisting_gap.md`. Nothing to
+  fetch with existing tools (all 233 Tiingo targets decided); no
+  backfills.md entry since nothing was fetched. Owner question for later,
+  not blocking: whether to add hand-entered names for the 17
+  `no_reference_name` members. Step 5: liquid universe + fund-relative
+  outcome (narrowest CIs: bull 5d width 32, 10d 43); run the fixed 18-cell
+  grid on it plus the cost table and shape.
+- Step 5: `power.py final` (~6 min), `results/final.md`; SUMMARY.md
+  rewritten to the current state. Bullish 5d dead, 10/20d inconclusive, no
+  plateau. Bearish 10d plateau (negative in 16/18, CI < 0 in 6). The
+  bullish half of the lag lead didn't hold in the liquid universe, so the
+  pre-registration (step 6) should name the bearish cell: stock's higher
+  high unconfirmed by its fund → trails its fund over 10 days.
+- Step 6: `PREREGISTRATION.md` drafted: one primary cell (bearish, 10d,
+  fund-relative, liquid universe, default settings), 20 bps hurdle (10
+  annotated), proposed holdout 2022-01-03 → 2026-08-18, expected CI
+  half-width ~40 bps so Inconclusive is the likely reading. Owner decides
+  whether to freeze; nothing run.
+- Step 7: one review round (5 important, 5 nits). Fixed: fund leg at
+  delisting, liquid-mask stale slots, same-event comparison, per-event
+  earnings coverage, pre-registration verdicts aligned with `reading()`;
+  plus bear readings in the grid, matched signals/yr, cost lines in
+  fund_relative.md. Skipped nits: hardcoded counts in the survivorship
+  caveat, RS rank over fund-mapped names only. All four results rerun; no
+  third review (owner's no-patch-spiral rule).
