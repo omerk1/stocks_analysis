@@ -363,3 +363,15 @@ def test_relative_return_nets_beta_times_fund_from_entry():
     assert np.isclose(r[0], 0.21 - 2 * 0.1025)
     r_late = event_relative_returns(close, fund, beta, np.array([2]), np.array([0]), 2)
     assert np.isnan(r_late[0])
+
+
+def test_earnings_flags_low_pad_and_forward_window():
+    from src.signals.smt_divergence.power import EARN_LOW_PAD, earnings_flags
+    earn = np.zeros((30, 2), dtype=bool)
+    earn[10 + EARN_LOW_PAD, 0] = True   # at the edge of the low pad
+    earn[18, 1] = True                  # inside col 1's forward window
+    ev = pd.DataFrame({"col": [0, 1, 1], "t2": [10, 10, 10], "signal": [12, 12, 20]})
+    at_low, in_fwd = earnings_flags(ev, earn, h=5)
+    # entry = 13; window = bars 14..18
+    assert at_low.tolist() == [True, False, False]
+    assert in_fwd.tolist() == [False, True, False]

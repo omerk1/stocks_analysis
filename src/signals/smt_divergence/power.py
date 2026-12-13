@@ -4,6 +4,7 @@ per look, each writing one markdown file under
 docs/features/smt-divergence/results/.
 
     python -m src.signals.smt_divergence.power fund-relative
+    python -m src.signals.smt_divergence.power earnings
 """
 
 from __future__ import annotations
@@ -13,9 +14,10 @@ import argparse
 import numpy as np
 import pandas as pd
 
+from src.signals.smt_divergence import data as sd
 from src.signals.smt_divergence.detect import SmtParams
 from src.signals.smt_divergence.explore import (
-    BAND_BPS, COST_BPS, HORIZONS, RESULTS, _c2r, _md_table, _rs_rank, _variant_rows, build_families,
+    BAND_BPS, COST_BPS, ENTRY_LAG, HORIZONS, RESULTS, _c2r, _md_table, _rs_rank, _variant_rows, build_families,
     events, load_panel, reading, shape,
 )
 
@@ -98,7 +100,106 @@ def fund_relative() -> str:
     return "\n".join(out)
 
 
-COMMANDS = {"fund-relative": ("fund_relative.md", fund_relative)}
+EARN_LOW_PAD = 2  # bars either side of A's swing low that count as "the low came from earnings"
+
+
+def earnings_index(index: pd.DatetimeIndex, columns: list[str]) -> pd.DataFrame:
+    """Wide bool (date x column): an earnings reaction day for that ticker,
+    from raw `earnings_announcements.reaction_date` (read through DEV_END
+    only). A reaction date off the trading calendar moves to the next
+    trading day. Columns without any earnings rows are all False and are
+    reported as uncovered by the caller."""
+    raw = sd.connect(sd.RAW_DB)
+    df = pd.read_sql_query(
+        "SELECT ticker, reaction_date FROM earnings_announcements "
+        "WHERE reaction_date IS NOT NULL AND reaction_date <= ?", raw, params=[sd.DEV_END])
+    df = df[df["ticker"].isin(columns)]
+    pos = index.searchsorted(pd.to_datetime(df["reaction_date"]))
+    ok = pos < len(index)
+    out = np.zeros((len(index), len(columns)), dtype=bool)
+    cpos = pd.Index(columns).get_indexer(df["ticker"])
+    out[pos[ok], cpos[ok]] = True
+    return pd.DataFrame(out, index=index, columns=columns)
+
+
+def earnings_flags(ev: pd.DataFrame, earn: np.ndarray, h: int) -> tuple[np.ndarray, np.ndarray]:
+    """Per event: (an earnings day within EARN_LOW_PAD bars of A's swing low
+    t2, an earnings day inside the forward window entry+1 .. entry+h)."""
+    n = earn.shape[0]
+    cum = np.vstack([np.zeros((1, earn.shape[1]), dtype=np.int32), np.cumsum(earn, axis=0, dtype=np.int32)])
+    c = ev["col"].to_numpy()
+    t2 = ev["t2"].to_numpy()
+    lo, hi = np.clip(t2 - EARN_LOW_PAD, 0, n), np.clip(t2 + EARN_LOW_PAD + 1, 0, n)
+    at_low = (cum[hi, c] - cum[lo, c]) > 0
+    entry = ev["signal"].to_numpy() + ENTRY_LAG
+    lo, hi = np.clip(entry + 1, 0, n), np.clip(entry + h + 1, 0, n)
+    in_fwd = (cum[hi, c] - cum[lo, c]) > 0
+    return at_low, in_fwd
+
+
+def earnings() -> str:
+    """Stock vs fund, default settings: do lower lows made on earnings news,
+    or earnings inside the holding window, change the delta? Restricted to
+    tickers with earnings rows; compares all covered events with the
+    earnings-free ones."""
+    panel = load_panel()
+    fam = [f for f in build_families(panel) if f.name == "stock_vs_fund"][0]
+    rs = _rs_rank(panel)
+    rs_pos = {c: i for i, c in enumerate(rs.columns)}
+    rs_np = rs.to_numpy()
+    cols = list(fam.a_close.columns)
+    earn = earnings_index(fam.a_close.index, cols)
+    covered = earn.any().to_numpy()
+    ev = events(fam, SmtParams())
+    cov_rows, rows = [], []
+    for vname, vdf in _variant_rows(ev).items():
+        if vname not in VARIANTS:
+            continue
+        vdf = vdf.reset_index(drop=True)
+        cov = covered[vdf["col"].to_numpy()]
+        e = vdf["is_smt"].to_numpy()
+        cov_rows.append({"variant": vname, "smt events": f"{int(e.sum()):,}",
+                         "smt covered": f"{cov[e].mean():.0%}", "control covered": f"{cov[~e].mean():.0%}"})
+        vdf = vdf[cov].reset_index(drop=True)
+        e = vdf["is_smt"].to_numpy()
+        bear = vname.startswith("bear")
+        for h in HORIZONS:
+            at_low, in_fwd = earnings_flags(vdf, earn.to_numpy(), h)
+            if h == HORIZONS[0]:
+                cov_rows[-1].update({"smt low on earnings": f"{at_low[e].mean():.0%}",
+                                     "control low on earnings": f"{at_low[~e].mean():.0%}"})
+            sets = {"all covered": np.ones(len(vdf), bool), "low not on earnings": ~at_low,
+                    "no earnings at low or in window": ~at_low & ~in_fwd}
+            for sname, m in sets.items():
+                sub = vdf[m].reset_index(drop=True)
+                line = {"variant": vname, "h": h, "set": sname,
+                        "smt share kept": f"{m[e].mean():.0%}"}
+                for outcome, label in (("exret", "ex-SPY"), ("relret", "fund-rel")):
+                    res = _c2r(sub, rs_np, rs_pos, h, bps=True, outcome=outcome)
+                    line[f"{label} (bps)"] = _cell(res)
+                    line[f"{label} reading"] = reading(res, bear)[0]
+                line["dates"] = f"{res.n_dates:,}"
+                rows.append(line)
+    out = [
+        "# Earnings check (power loop step 2)", "",
+        "Exploration only; nothing here is a finding. Stock vs industry/sector fund, default settings, "
+        "C2r match (date × relative-strength third), bps, 95% CI by block bootstrap over dates. "
+        "Earnings days = raw `earnings_announcements.reaction_date` (the first session that can react "
+        "to the report), read through 2021-12-31 only. An event's low counts as 'on earnings' if an "
+        f"earnings day falls within {EARN_LOW_PAD} bars of A's second swing low; 'in window' = an "
+        "earnings day between the bar after entry and the window's end. Both events and controls are "
+        "filtered the same way, then re-matched. Only tickers with earnings rows are used (coverage "
+        "below; ~97% of events, so the restriction itself changes little). Removing events by what "
+        "happens *inside* the window is not tradeable as is (earnings dates are known ahead, but the "
+        "filter is an analysis cut, not a rule) and shrinks the 20-day sets the most.", "",
+        "## Coverage and how often the low came on earnings", "", _md_table(pd.DataFrame(cov_rows)), "",
+        "## Delta with earnings-touched events removed", "", _md_table(pd.DataFrame(rows)), "",
+    ]
+    return "\n".join(out)
+
+
+COMMANDS = {"fund-relative": ("fund_relative.md", fund_relative),
+            "earnings": ("earnings.md", earnings)}
 
 
 def main() -> None:

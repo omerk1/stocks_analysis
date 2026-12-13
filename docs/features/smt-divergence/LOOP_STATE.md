@@ -76,8 +76,8 @@ pre-registration for the "diverged stock lags" lead. Code for the reruns:
 | step | what | status |
 |---|---|---|
 | 1 | fund-relative outcome (minus beta × own fund) | done 2026-12-13 |
-| 2 | earnings check | next |
-| 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | |
+| 2 | earnings check | done 2026-12-13 |
+| 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | next |
 | 4 | delisting gap: count, fill via existing Tiingo tools if possible | |
 | 5 | final measurement on the best-powered combination + grid plateau | |
 | 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | |
@@ -91,3 +91,7 @@ Notes:
   outcome alone won't settle the bullish cell; bear 5d reads dead. For step 5,
   CI width decides: fund-relative is narrower at 10/20d, ex-SPY at bull 5d.
   Runs take ~45 s (`venv/bin/python` in the main checkout).
+- Step 2: `power.py earnings` (~45 s), `results/earnings.md`. Earnings
+  confound small (SMT lows on earnings 13% vs 9–11% for controls); filtering
+  costs dates and widens CIs, so step 5 uses all events (no earnings
+  filter), with the filtered cells as a robustness line.
