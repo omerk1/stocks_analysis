@@ -375,3 +375,33 @@ def test_earnings_flags_low_pad_and_forward_window():
     # entry = 13; window = bars 14..18
     assert at_low.tolist() == [True, False, False]
     assert in_fwd.tolist() == [False, True, False]
+
+
+def test_liquid_member_mask_is_monthly_trailing_top_n():
+    idx = pd.bdate_range("2020-01-01", "2020-04-30")
+    close = pd.DataFrame(10.0, index=idx, columns=["a", "b", "c"])
+    vol = pd.DataFrame({"a": 100.0, "b": 200.0, "c": 300.0}, index=idx)
+    # c dries up from mid-February: its trailing median falls below a's by April
+    vol.loc[idx >= "2020-02-14", "c"] = 1.0
+    m = sd.liquid_member_mask(close, vol, top=2, window=20, min_periods=10)
+    jan = m.loc["2020-01"]
+    assert not jan.any().any()                       # no trailing window yet on Jan 1
+    assert m.loc["2020-02"].all().tolist() == [False, True, True]
+    assert m.loc["2020-04"].all().tolist() == [True, True, False]
+    # constant within a month
+    assert (m.loc["2020-03"].nunique() == 1).all()
+    # changing April's volume doesn't move March membership (trailing only)
+    vol2 = vol.copy()
+    vol2.loc[idx >= "2020-04-01", "a"] = 0.0
+    m2 = sd.liquid_member_mask(close, vol2, top=2, window=20, min_periods=10)
+    pd.testing.assert_frame_equal(m.loc[:"2020-03"], m2.loc[:"2020-03"])
+
+
+def test_delisted_flags_listing_needs_recorded_delisting_near_last_bar():
+    idx = pd.bdate_range("2020-01-01", "2021-12-31")
+    close = pd.DataFrame(1.0, index=idx, columns=["gone", "gap", "alive"])
+    close.loc["2020-06-01":, ["gone", "gap"]] = np.nan
+    listing = pd.DataFrame({"delisted_utc": [pd.Timestamp("2020-06-03"), pd.NaT, pd.NaT]},
+                           index=["gone", "gap", "alive"])
+    f = sd.delisted_flags_listing(close, listing)
+    assert f.tolist() == [True, False, False]

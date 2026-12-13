@@ -77,8 +77,8 @@ pre-registration for the "diverged stock lags" lead. Code for the reruns:
 |---|---|---|
 | 1 | fund-relative outcome (minus beta × own fund) | done 2026-12-13 |
 | 2 | earnings check | done 2026-12-13 |
-| 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | next |
-| 4 | delisting gap: count, fill via existing Tiingo tools if possible | |
+| 3 | bigger point-in-time liquid universe (top 1000 by dollar volume) | done 2026-12-13 |
+| 4 | delisting gap: count, fill via existing Tiingo tools if possible | next |
 | 5 | final measurement on the best-powered combination + grid plateau | |
 | 6 | draft PREREGISTRATION.md for the lag lead (no holdout run) | |
 | 7 | review, done.md, PR, stop | |
@@ -95,3 +95,9 @@ Notes:
   confound small (SMT lows on earnings 13% vs 9–11% for controls); filtering
   costs dates and widens CIs, so step 5 uses all events (no earnings
   filter), with the filtered cells as a robustness line.
+- Step 3: `power.py liquid` (~5 min: `source_members` scans bars_1d once),
+  `results/liquid_universe.md`. New in `data.py`: `liquid_member_mask`,
+  `common_stocks`, `delisted_flags_listing`; `load_wide(members=...)`.
+  Best-powered so far: liquid universe + fund-relative (bull 5d dead,
+  10d width 43). Survivorship is the big caveat — step 4 decides whether
+  Tiingo can fill delisted names (that would help both universes).

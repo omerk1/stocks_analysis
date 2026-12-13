@@ -5,6 +5,7 @@ docs/features/smt-divergence/results/.
 
     python -m src.signals.smt_divergence.power fund-relative
     python -m src.signals.smt_divergence.power earnings
+    python -m src.signals.smt_divergence.power liquid
 """
 
 from __future__ import annotations
@@ -14,10 +15,12 @@ import argparse
 import numpy as np
 import pandas as pd
 
+from src.foundation.market_common.price_basis import PriceBasis, source_members
 from src.signals.smt_divergence import data as sd
-from src.signals.smt_divergence.detect import SmtParams
+from src.signals.smt_divergence.detect import SmtParams, true_range_atr
+from src.signals.smt_divergence.outcomes import trailing_beta
 from src.signals.smt_divergence.explore import (
-    BAND_BPS, COST_BPS, ENTRY_LAG, HORIZONS, RESULTS, _c2r, _md_table, _rs_rank, _variant_rows, build_families,
+    BAND_BPS, COST_BPS, ENTRY_LAG, HORIZONS, RESULTS, Family, _c2r, _md_table, _rs_rank, _variant_rows, build_families,
     events, load_panel, reading, shape,
 )
 
@@ -198,8 +201,110 @@ def earnings() -> str:
     return "\n".join(out)
 
 
+LIQUID_TOP = 1000
+
+
+def liquid_family() -> tuple[Family, pd.DataFrame, dict]:
+    """Stock vs industry/sector fund over the point-in-time liquid universe
+    (top LIQUID_TOP common stocks by trailing dollar volume, monthly), with
+    its own relative-strength rank and listing-based delisting exits.
+    Returns the family, the RS rank frame and a few coverage counts."""
+    raw = sd.connect(sd.RAW_DB)
+    members = source_members(raw, PriceBasis.TOTAL_RETURN, fallback=True)
+    listing = sd.common_stocks(raw)
+    have_bars = set().union(*members.values())
+    stocks = sorted(set(listing.index) & have_bars)
+    etfs = sorted(set(sd.INDEX_FUNDS) | set(sd.SECTOR_FUND.values()) | set(sd.INDUSTRY_FUND.values()))
+    bars = sd.load_wide(raw, stocks + etfs, fields=("high", "low", "close", "volume"), members=members)
+    idx = bars["close"].index
+    for k in bars:
+        bars[k] = bars[k].reindex(idx)
+    stocks = [t for t in stocks if t in bars["close"].columns and t not in etfs]
+    liquid = sd.liquid_member_mask(bars["close"][stocks], bars["volume"][stocks], top=LIQUID_TOP)
+    funds = sd.fund_for_ticker(raw)
+    fund = funds["industry_fund"].reindex(stocks)
+    have = [t for t in stocks if isinstance(fund.get(t), str) and fund[t] in bars["close"].columns
+            and liquid[t].any()]
+    b = [fund[t] for t in have]
+    close = bars["close"][have]
+    atr = true_range_atr(bars["high"][have], bars["low"][have], close)
+    b_close = bars["close"][b].set_axis(have, axis=1)
+    delisted = sd.delisted_flags_listing(close, listing)
+    member = liquid[have]
+    fam = Family("stock_vs_fund_liquid", bars["low"][have], bars["low"][b].set_axis(have, axis=1),
+                 bars["high"][have], bars["high"][b].set_axis(have, axis=1), close, atr, member,
+                 bars["close"]["SPY"], delisted.to_numpy(), b_close, trailing_beta(close, b_close))
+    mom = close / close.shift(126) - 1
+    rs = mom.where(member).rank(axis=1, pct=True)
+    dev = idx >= pd.Timestamp(sd.DEV_START)
+    unmapped = [t for t in stocks if liquid[t][dev].any() and t not in have]
+    index_members = set(sd.universe_tickers(raw)[0])
+    ever = member[dev].any()
+    counts = {
+        "common stocks with bars": len(stocks),
+        "ever in the liquid top 1,000 (2010–21), fund mapped": int(ever.sum()),
+        "ever liquid but no sector/fund (left out)": len(unmapped),
+        "members per day with a fund (mean)": f"{member[dev].sum(axis=1).mean():,.0f}",
+        "of the ever-liquid, flagged delisted (exit at last close)": int(delisted[ever[ever].index].sum()),
+        "of the ever-liquid, ever an S&P 500 / Nasdaq-100 member": len(set(ever[ever].index) & index_members),
+    }
+    return fam, rs, counts
+
+
+def liquid() -> str:
+    """The main cells rerun over the liquid universe, both outcomes."""
+    fam, rs, counts = liquid_family()
+    rs_pos = {c: i for i, c in enumerate(rs.columns)}
+    rs_np = rs.to_numpy()
+    ev = events(fam, SmtParams())
+    rows, cnt_rows = [], []
+    for vname, vdf in _variant_rows(ev).items():
+        if vname not in VARIANTS:
+            continue
+        vdf = vdf.reset_index(drop=True)
+        e = vdf["is_smt"].to_numpy()
+        cnt_rows.append({"variant": vname, "smt events": f"{int(e.sum()):,}",
+                         "smt dates": f"{vdf.loc[e, 'signal_date'].nunique():,}",
+                         "control events": f"{int((~e).sum()):,}",
+                         "smt signals/yr": f"{e.sum() / 12:,.0f}"})
+        bear = vname.startswith("bear")
+        for h in HORIZONS:
+            line = {"variant": vname, "h": h}
+            for outcome, label in (("exret", "ex-SPY"), ("relret", "fund-rel")):
+                res = _c2r(vdf, rs_np, rs_pos, h, bps=True, outcome=outcome)
+                line[f"{label} (bps)"] = _cell(res)
+                line[f"{label} width"] = f"{res.hi - res.lo:.0f}"
+                line[f"{label} reading"] = reading(res, bear)[0]
+            line["dates"] = f"{res.n_dates:,}"
+            line["matched"] = f"{res.coverage:.0%}"
+            if h == 10:
+                verdict, lo_dir, hi_dir = reading(res, bear)
+                cnt_rows[-1]["net at fund-rel 10d CI (bps)"] = f"[{lo_dir - COST_BPS:+.0f}, {hi_dir - COST_BPS:+.0f}]"
+            rows.append(line)
+    out = [
+        "# Bigger universe: point-in-time liquid top 1,000 (power loop step 3)", "",
+        "Exploration only; nothing here is a finding. Universe: every common stock in `tickers` "
+        "(listed and delisted) with total-return bars; on the first trading day of each month, the "
+        "1,000 with the highest median dollar volume over the 60 bars ending the day before, held for "
+        "the month (trailing data only). Stock vs its industry/sector fund as before (today's "
+        "classification, names without a sector left out). Delisted names exit at their last close "
+        "when the listing table records a delisting within a month of the last bar. Relative "
+        "strength = 126-bar return percentile within this universe. Default settings, C2r match "
+        "(date × relative-strength third), bps, 95% CI by block bootstrap over dates (blocks of 40). "
+        f"Index-universe numbers for comparison: `fund_relative.md`. Cost {COST_BPS} bps a trade; "
+        f"band ±{BAND_BPS} bps. Names outside the S&P 500 are smaller and costlier to trade than "
+        "the 10 bps large-cap tier assumes.", "",
+        "**Survivorship caveat:** `bars_1d` holds total-return bars for 4,145 of the 11,930 common stocks in `tickers`; most of the missing ones are delisted. Only 70 of the 1,841 ever-liquid names are flagged delisted, far fewer than 12 years of turnover in a top-1,000 list implies, so this universe leans to names that survived to be fetched. Events and controls are matched on the same date, so the bias hits both sides, but it is not the point-in-time universe the index study uses.", "",
+        "## Coverage", "", *[f"- {k}: {v:,}" if isinstance(v, int) else f"- {k}: {v}" for k, v in counts.items()], "",
+        "## Events", "", _md_table(pd.DataFrame(cnt_rows)), "",
+        "## C2r delta in bps", "", _md_table(pd.DataFrame(rows)), "",
+    ]
+    return "\n".join(out)
+
+
 COMMANDS = {"fund-relative": ("fund_relative.md", fund_relative),
-            "earnings": ("earnings.md", earnings)}
+            "earnings": ("earnings.md", earnings),
+            "liquid": ("liquid_universe.md", liquid)}
 
 
 def main() -> None:
