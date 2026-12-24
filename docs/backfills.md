@@ -52,3 +52,18 @@ Utilities 45.5, Technology 36.4, Consumer Cyclical 27.3, Industrials 18.2,
 Communication Services 9.1. SPY is the benchmark, so it has no RS row of its
 own. Above the 200-day average on 2026-11-06: S&P 500 58.2% of members / 59.9%
 of cap; Nasdaq-100 44.8% of members / 50.3% of cap.
+
+## 2026-12-07: 13 index/industry ETFs, total-return bars (for the SMT divergence study)
+
+New tickers, nothing refreshed. `bulk_yfinance_ingest --start 1990-01-01
+--end 2026-11-10 --job-type yfinance_daily_smt_etfs_20261207 --tickers
+RSP,MDY,IJR,SMH,KRE,XBI,IGV,XHB,ITB,XRT,XME,XOP,IYT`, source `yfinance`
+only (no split-only rows; the study reads returns, not market caps). All 13
+ok, all end 2026-11-10. First dates: MDY 1995-05, IJR 2000-05, SMH 2000-06,
+IGV 2001-07, RSP 2003-05, IYT 2004-01, XBI/XHB 2006-02, ITB 2006-05,
+KRE/XME/XOP/XRT 2006-06. 75,306 rows. The loader dropped rows with invalid
+OHLC: MDY 29, RSP 17, KRE 13, XOP 9, XRT 5, SMH 4, XHB 2.
+
+VIX3M (FRED `VXVCLS`, 4,781 days 2007-12-04 → 2026-12-04) came in the same
+day, but it needed a code change (adding the series to `fred_client`), so it
+is logged with the SMT divergence work in `docs/done.md`.
