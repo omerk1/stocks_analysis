@@ -22,7 +22,8 @@ exploratory look pairs an instance with the panel's lagged rows as for any finde
 - A level is support when it sits wholly below the previous close, and in the stack when
   its age at the touch (bars since it formed) is within the spec's duration.
 - The touch: bar t's low (or close, under a close basis) comes within the proximity of a
-  level's top, and bar t-1's didn't (the first bar of a touch run). The stack on that level
+  level's top, and bar t-1's didn't, nor any level's within the width above it (the first
+  bar of a touch run: one approach into a stack fires once). The stack on that level
   is every support level whose zone lies within the width (the spec's size) below its top;
   its kinds are counted once each (two S/R lines are one kind), plus one for a bullish
   divergence confirmed within the reach and not invalidated by bar t. Of the stacks on the
@@ -380,11 +381,12 @@ def _inputs_job(args):
 
 
 def load_inputs(tickers, start: pd.Timestamp, plan_: Plan, root: Path = level_features.DEFAULT_ROOT,
-                workers: int = 4, progress=print) -> dict[str, TickerInputs]:
+                workers: int = 4, progress=print) -> tuple[dict[str, TickerInputs], dict[str, str]]:
     """`ticker_inputs` for every ticker the level cache holds, from the DB's traded bars to
     the holdout boundary, read as the cache build read them (`level_cache.load_bars`), so
     its snapshots hit. Tickers not in the cache are left out (computing their snapshots
-    takes about a minute each)."""
+    takes about a minute each). Returns the inputs and the tickers whose inputs failed to
+    build, with why (the rubric names them: a dropped ticker is never silent)."""
     import json
 
     from src.foundation.data_processing import db as raw_db
@@ -413,7 +415,7 @@ def load_inputs(tickers, start: pd.Timestamp, plan_: Plan, root: Path = level_fe
                 progress(f"  level inputs: {i}/{len(jobs)} tickers, {len(failed)} failed")
     if failed:
         progress(f"  {len(failed)} tickers failed: " + "; ".join(f"{t}: {e}" for t, e in list(failed.items())[:5]))
-    return out
+    return out, failed
 
 
 # ---------------------------------------------------------------- detection
@@ -497,6 +499,8 @@ def _stack_on(day: _Day, close: float, atr: float, params: Params, use_divergenc
         rows = np.flatnonzero(aged & (day.hi <= top) & (day.lo >= top - params.width * atr))
         if j not in rows:
             continue  # a level deeper than the width can't fit in a stack of that width
+        if (day.prev_reach[aged & (day.hi > top) & (day.hi <= top + params.width * atr)] <= params.proximity).any():
+            continue  # the bar before already touched a level just above: the same approach, not a new touch
         bottom = float(day.lo[rows].min())
         if close < bottom:
             continue  # the before-entry invalidation: the touch bar closes below the zone
@@ -594,8 +598,9 @@ def find_level_stack(spec: StrategySpec, panel: pd.DataFrame, inputs: Mapping[st
             raise GroundingError(f"panel has no {needed!r} column — not a feature panel?")
     window = (pd.Timestamp(panel["date"].min()), pd.Timestamp(panel["date"].max()))
     tickers = sorted(panel["ticker"].unique())
+    failed: dict[str, str] = {}
     if inputs is None:
-        inputs = load_inputs(tickers, window[0], p, progress=progress)
+        inputs, failed = load_inputs(tickers, window[0], p, progress=progress)
     cached = [t for t in tickers if t in inputs]
     for t in cached:
         # A key names one level across days (charts draw a line per key); no two levels share
@@ -616,7 +621,12 @@ def find_level_stack(spec: StrategySpec, panel: pd.DataFrame, inputs: Mapping[st
                              "time-of-day mismatch between the panel and the DB bars?")
     used = [t for t in cached if t not in unmatched]
     rubric = [*p.rubric, RubricLine("universe", f"{len(used)} of the panel's {len(tickers)} tickers", "default",
-                                    "the tickers the level cache holds" + (", less those below" if unmatched else ""))]
+                                    "the tickers the level cache holds"
+                                    + (", less those below" if unmatched or failed else ""))]
+    if failed:
+        rubric.append(RubricLine("left out: their level inputs failed to build",
+                                 "; ".join(f"{t} ({e})" for t, e in sorted(failed.items())), "default",
+                                 "an error building a ticker's levels; it is reported, not fatal"))
     if unmatched:
         rubric.append(RubricLine("left out: no bar that can host a touch on their panel dates",
                                  ", ".join(sorted(unmatched)), "default", "a touch needs the bar before it"))

@@ -214,6 +214,14 @@ def test_only_the_first_bar_of_a_touch_run_fires():
     assert DATES[TOUCH] not in [c.date for c in r.matches]
 
 
+def test_one_approach_into_a_stack_fires_once_not_again_on_the_next_level_down():
+    # Bar TOUCH-1 touches the S/R (a stack with the Fibonacci level); bar TOUCH goes on to the
+    # Fibonacci level, which with a gap under it is a stack of its own: the same approach.
+    gap = ("gap", 99.0, 99.2, 50, 60)
+    r = run([SR, FIB, gap], lows={TOUCH - 1: 100.1}, touch_low=99.5)
+    assert dates(r.matches) == [("AAA", DATES[TOUCH - 1])]
+
+
 def test_a_level_above_the_previous_close_is_not_support():
     above = ("fib", 105.2, 105.2, 40, 60)
     assert run([("sr_line", 99.8, 100.0, 50, 60), above]).matches == ()
