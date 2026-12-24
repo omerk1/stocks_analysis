@@ -111,7 +111,7 @@ def test_gate_3_leakage_on_synthetic_bars():
     assert not _failed(gates.leakage_verdict(result))
     assert set(result["columns"]) >= {"mom_12_1_rank", "dollar_volume_20d", "history_eligible", "atr_pct",
                                       "bb_width_pctile", "rel_volume_20_rank", "breadth_above_sma200",
-                                      "sector_rank_mom_63"}
+                                      "sector_rank_mom_63", "mom_5_0_rank", "ret_5_atr", "sector_rel_ret_5"}
     assert result["not_bar_derived"] == ["sector"]
 
 
