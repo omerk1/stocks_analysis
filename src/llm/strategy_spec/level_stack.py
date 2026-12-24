@@ -22,8 +22,9 @@ exploratory look pairs an instance with the panel's lagged rows as for any finde
 - A level is support when it sits wholly below the previous close, and in the stack when
   its age at the touch (bars since it formed) is within the spec's duration.
 - The touch: bar t's low (or close, under a close basis) comes within the proximity of a
-  level's top, and bar t-1's didn't, nor any level's within the width above it (the first
-  bar of a touch run: one approach into a stack fires once). The stack on that level
+  level's top, and bar t-1's didn't, nor any level's within the width above it among those
+  in the stack's age window and still support at t-1's close (the first bar of a touch
+  run: one approach into a stack fires once, even if its first bar didn't fire). The stack on that level
   is every support level whose zone lies within the width (the spec's size) below its top;
   its kinds are counted once each (two S/R lines are one kind), plus one for a bullish
   divergence confirmed within the reach and not invalidated by bar t. Of the stacks on the
@@ -601,6 +602,9 @@ def find_level_stack(spec: StrategySpec, panel: pd.DataFrame, inputs: Mapping[st
     failed: dict[str, str] = {}
     if inputs is None:
         inputs, failed = load_inputs(tickers, window[0], p, progress=progress)
+        if failed and not inputs:
+            raise GroundingError(f"every ticker's level inputs failed to build ({len(failed)}), e.g. "
+                                 + "; ".join(f"{t}: {e}" for t, e in list(failed.items())[:3]))
     cached = [t for t in tickers if t in inputs]
     for t in cached:
         # A key names one level across days (charts draw a line per key); no two levels share
