@@ -353,6 +353,7 @@ def universe_mask(
     floors: dict[str, LiquidityFloor] | None = None,
     history_config: HistoryBreakConfig | None = None,
     open_holdout: bool = False,
+    forward_holdings: Path | None = None,
 ) -> pd.DataFrame:
     """H3: the point-in-time universe for [start, end], one row per member
     (ticker, date). The same function serves training and prediction.
@@ -365,22 +366,36 @@ def universe_mask(
     `liquid`: passes the floor of at least one index the row is a member of;
     False while the trailing window is incomplete. `eligible` = has_bars AND
     liquid AND history_eligible. The settings used are in `attrs["spec"]`.
+
+    `forward_holdings`: paper trading's new dates (`forward_universe.py`):
+    members from the membership table through its last reliable day and from
+    SPY's holdings records (this directory) from the forward start, none in
+    between. S&P 500 only, with the holdout open.
     """
     check_holdout(end, open_holdout)
     _check_indices(indices)
     floors = {**LIQUIDITY_FLOORS, **(floors or {})}
     history_config = history_config or HistoryBreakConfig()
     start, end = pd.Timestamp(start), pd.Timestamp(end)
+    if forward_holdings is not None and (tuple(indices) != ("sp500",) or not open_holdout):
+        raise ValueError("a forward universe is the S&P 500's (SPY's holdings), with the holdout open")
 
     intervals = pd.concat([apply_renames(conn, db.read_index_membership(conn, n)) for n in indices],
                           ignore_index=True)
     tickers = sorted(intervals["ticker"].unique())
+    if forward_holdings is not None:
+        from src.models import forward_universe
+        tickers = sorted(set(tickers) | set(forward_universe.holdings_tickers(
+            forward_holdings, max(start, forward_universe.FORWARD_START), end)))
     bar_sources = resolve_sources(conn, tickers, UNIVERSE_BASIS, UNIVERSE_FALLBACK)
     bars = read_bars_bulk(conn, tickers, UNIVERSE_BASIS, start - pd.Timedelta(days=BAR_WARMUP_DAYS), end,
                           fallback=UNIVERSE_FALLBACK)
     calendar = pd.DatetimeIndex(bars.loc[bars["date"].between(start, end), "date"].unique()).sort_values()
 
-    members = membership_rows(conn, indices, calendar)
+    if forward_holdings is None:
+        members = membership_rows(conn, indices, calendar)
+    else:
+        members = forward_universe.membership(conn, forward_holdings, calendar)
     flags = [INDEX_FLAGS[n] for n in indices]
 
     bars["dollar_volume_20d"] = trailing_dollar_volume(bars)
@@ -427,6 +442,8 @@ def universe_mask(
         "price_sources": bars.attrs["price_sources"],
         "open_holdout": bool(open_holdout),
     }
+    if forward_holdings is not None:
+        out.attrs["spec"]["forward"] = forward_universe.spec(forward_holdings)
     return out
 
 
