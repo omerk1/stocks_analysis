@@ -27,7 +27,9 @@ import pandas as pd
 
 MEMBERSHIP_END = pd.Timestamp("2026-08-18")    # HT1's data end: the membership table's last reliable day
 FORWARD_START = pd.Timestamp("2026-11-20")     # the first trading day after HT1's result was committed (2026-11-19)
-FLAG = "in_sp500"                               # dataset.INDEX_FLAGS["sp500"]: SPY holds the S&P 500
+# "A day with no file uses the previous day's" covers a holiday or a missed day, not a stopped recorder.
+MAX_RECORD_AGE = pd.Timedelta(days=7)
+FLAG = "in_sp500"                             # dataset.INDEX_FLAGS["sp500"]: SPY holds the S&P 500
 _RECORD = re.compile(r"^(\d{4}-\d{2}-\d{2})\.csv$")
 
 
@@ -59,6 +61,10 @@ def holdings_membership(holdings_dir: Path, calendar: pd.DatetimeIndex) -> pd.Da
         raise ValueError(f"{dates[-1].date()} is after the last holdings record ({files.index[-1].date()}): "
                          "end the build on or before it")
     which = files.index[files.index.searchsorted(dates, side="right") - 1]
+    stale = dates[(dates - which) > MAX_RECORD_AGE]
+    if len(stale):
+        raise ValueError(f"{len(stale)} dates (first {stale[0].date()}) are more than {MAX_RECORD_AGE.days} days past "
+                         "their latest holdings record: the recorder missed them, so their members aren't known")
     members = {d: pd.read_csv(files[d], usecols=["ticker"])["ticker"] for d in pd.unique(which)}
     parts = [pd.DataFrame({"ticker": members[w].to_numpy(), "date": d}) for d, w in zip(dates, which)]
     out = pd.concat(parts, ignore_index=True).assign(**{FLAG: True})

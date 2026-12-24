@@ -204,7 +204,7 @@ def _check_open_end(end: str, open_holdout: bool, forward: Path | None = None) -
     registered holdout test's data end: a build to any other date would read
     holdout bars no test uses. A forward build (paper trading, `--forward`)
     instead ends on a date from the forward start to the last holdings
-    record: a week's last date."""
+    record (normally a week's last date)."""
     from src.models import dataset, forward_universe, trading
     try:
         dataset.check_open_end(end, open_holdout)
@@ -325,6 +325,10 @@ def build_features(db_path: Path, out: Path, start: str, end: str, indices: tupl
     from src.models import dataset
     from src.models.features import cache, registry
     open_holdout = open_holdout or forward is not None
+    if forward is not None and not scorecard:
+        # Only the traded model's columns: no level columns (their snapshot cache stops at a registered
+        # end) and no market-wide breadth (its windows would reach across the membership gap).
+        raise SystemExit("--forward builds one pre-registered scorecard's columns: pass --scorecard (e.g. HT1)")
     _check_open_end(end, open_holdout, forward)
     specs = group_specs(scorecard, group)
     with_levels = bool(cache.level_specs(specs if specs is not None else registry.model_specs()))

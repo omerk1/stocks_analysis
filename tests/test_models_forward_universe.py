@@ -34,6 +34,7 @@ def holdings(tmp_path):
     d = tmp_path / "spy"
     d.mkdir()
     pd.DataFrame({"ticker": ["AAA", "NEW"]}).to_csv(d / "2026-11-20.csv", index=False)
+    pd.DataFrame({"ticker": ["AAA", "NEW"]}).to_csv(d / "2026-11-25.csv", index=False)
     pd.DataFrame({"ticker": ["AAA"]}).to_csv(d / "2026-12-01.csv", index=False)
     # a later, different file for a date: kept for the log, never the record
     pd.DataFrame({"ticker": ["AAA", "OLD"]}).to_csv(d / "2026-12-01.16562e0785ca.csv", index=False)
@@ -64,6 +65,13 @@ def test_a_build_past_the_last_record_or_without_the_holdout_open_is_refused(con
         dataset.universe_mask(conn, "2026-01-02", "2026-12-11", open_holdout=True, forward_holdings=holdings)
     with pytest.raises(ValueError, match="holdout open"):
         dataset.universe_mask(conn, "2020-01-02", "2021-12-31", forward_holdings=holdings)
+
+
+def test_a_date_long_past_its_record_is_refused(holdings):
+    pd.DataFrame({"ticker": ["AAA"]}).to_csv(holdings / "2026-12-15.csv", index=False)
+    with pytest.raises(ValueError, match="more than 7 days past"):
+        fu.holdings_membership(holdings, pd.bdate_range("2026-12-01", "2026-12-15"))
+    assert len(fu.holdings_membership(holdings, pd.bdate_range("2026-12-01", "2026-12-08"))) == 6
 
 
 def test_panel_members_are_cut_at_the_table_end_too(holdings):
