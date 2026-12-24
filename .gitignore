@@ -14,6 +14,8 @@ data/llm/*
 !docs/features/moving-averages/EXPERIMENTS.csv
 !docs/features/divergence-context/EXPERIMENTS.csv
 !docs/modeling/TRIALS.csv
+# paper trading's picks and their log: the record, committed before outcomes
+!docs/modeling/paper_trading/**/*.csv
 !src/foundation/market_common/price_disputes.csv
 # the guidance probe's fixed sample and its review sheet: committed before use
 !src/llm/guidance/probe/*.csv
