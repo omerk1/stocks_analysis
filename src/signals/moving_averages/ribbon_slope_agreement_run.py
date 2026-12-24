@@ -24,7 +24,7 @@ from src.signals.moving_averages.cli import (
 )
 from src.signals.moving_averages.data import sp500_full_coverage_tickers
 from src.signals.moving_averages.features.panel import read_panel
-from src.signals.moving_averages.modules.ribbon_slope_agreement import cost_annotation, prepare, run_grid
+from src.signals.moving_averages.modules.ribbon_slope_agreement import run_grid
 from src.signals.moving_averages.stats.costs import annualize, ci_clears_cost, point_clears_cost
 
 DEV_START = "2010-01-01"

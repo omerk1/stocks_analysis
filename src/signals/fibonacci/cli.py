@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import json
 
-from src.foundation.data_processing import db as raw_db
 from src.signals.fibonacci import store as store_mod
 from src.signals.fibonacci.config import FibConfig
 from src.signals.fibonacci.engine import detect

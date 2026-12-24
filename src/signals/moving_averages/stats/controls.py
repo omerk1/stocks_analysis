@@ -99,8 +99,7 @@ def cross_sectional_bucket(
 ) -> pd.Series:
     """Per-date cross-sectional bucket rank (0 = lowest ... n_buckets-1 =
     highest) of `value_col`, via `pd.qcut` within each date -- reusable for
-    any decile/tercile/etc. cut (momentum, vol, dollar volume, eventually
-    market cap), not specific to any one caller.
+    any decile/tercile/etc. cut (momentum, vol, dollar volume), not specific to any one caller.
 
     NaN where `value_col` is NaN, or where a date has too few distinct
     values to actually form `n_buckets` groups (`qcut`'s

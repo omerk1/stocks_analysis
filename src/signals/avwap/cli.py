@@ -20,7 +20,6 @@ from src.signals.avwap.anchors import detect
 from src.signals.avwap.config import AvwapConfig
 from src.signals.avwap.models import AnchoredVwap, AnchorStatus, Timeframe
 from src.signals.avwap.plotting import render_avwap_chart
-from src.foundation.data_processing import db
 from src.foundation.market_common import data as data_mod
 from src.foundation.market_common import derived_db
 from src.foundation.market_common.price_basis import MODULE_PRICE_BASIS, source_for

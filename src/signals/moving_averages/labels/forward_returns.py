@@ -1,7 +1,5 @@
-"""Forward-return labels (DESIGN.md §5). Just the raw-return case for now
-(DESIGN §5.2's #1) -- excess/beta-adjusted/sector-relative variants need
-the benchmark and factor joins Phase 2 builds; this is enough to validate
-the pipeline mechanics in Phase 1.
+"""Forward labels (DESIGN.md §5): raw forward returns (§5.2's #1), not the
+excess/beta-adjusted/sector-relative variants, and forward realized vol.
 """
 
 from __future__ import annotations

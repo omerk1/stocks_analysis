@@ -38,7 +38,7 @@ import warnings
 import pandas as pd
 
 from src.signals.moving_averages.features import state
-from src.signals.moving_averages.stats.controls import c2_eligible_mask, cross_sectional_bucket
+from src.signals.moving_averages.stats.controls import cross_sectional_bucket
 from src.signals.moving_averages.stats.inference import InsufficientBlocksError, block_bootstrap_delta
 from src.foundation.market_common.price_basis import MODULE_PRICE_BASIS
 
@@ -47,12 +47,6 @@ MIN_DATES = 30
 MIN_TICKERS = 30
 
 HORIZON = 21
-# Statuses the 2026-09-25 run filtered on. Kept for the record only: every one
-# of them (and `expired_unresolved`) is assigned by `patterns/lifecycle.py`
-# *after* the breakout bar, so filtering on status uses the pattern's outcome.
-# The as-of-safe qualifier (2026-09-29) is `breakout_bar IS NOT NULL` alone --
-# "a breakout has printed" -- with the window anchored at that bar's date.
-BREAKOUT_STATUSES = ("confirmed", "active", "hit_target", "invalidated_failed_breakout")
 CONFIDENCE_FLOOR = 0.7
 POST_BREAKOUT_WINDOW_DAYS = 21
 PATTERN_TIMEFRAME = "daily"
@@ -70,14 +64,13 @@ def load_qualifying_patterns(
     per qualifying pattern instance -- not deduplicated across overlapping
     patterns of different types on the same ticker.
 
-    2026-09-29 (as-of-safe re-run, PREREGISTRATION.md M14 addendum): the
-    2026-09-25 run additionally filtered on `status IN BREAKOUT_STATUSES`.
-    Every status is assigned by the lifecycle *after* the breakout bar
-    (`hit_target` after the target prints, `invalidated_failed_breakout`
-    after the reclaim window closes), so that filter selected patterns by
-    their outcome. Dropped; `breakout_bar IS NOT NULL` is the whole
-    qualifier now, and `attach_breakout_dates` turns the bar index into
-    the date the breakout became knowable.
+    Never filter on `status` here: every status is assigned by the lifecycle
+    *after* the breakout bar (`hit_target` after the target prints,
+    `invalidated_failed_breakout` after a reclaim), so it would select
+    patterns by their outcome (PREREGISTRATION.md M14 addendum, 2026-09-29).
+    `breakout_bar IS NOT NULL` is the whole qualifier, and
+    `attach_breakout_dates` turns the bar index into the date the breakout
+    became knowable.
     """
     placeholders = ",".join("?" * len(tickers))
     query = f"""

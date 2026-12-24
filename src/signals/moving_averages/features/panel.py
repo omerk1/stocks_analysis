@@ -5,7 +5,7 @@
 pass through it before being paired with a label, rather than an analysis
 module hand-rolling its own `.shift()`.
 
-`build_panel` is Phase 2's starting-subset feature layer: SMA/EMA at
+`build_panel` is the shared feature layer: SMA/EMA at
 lookbacks {20, 50, 150, 200} (features/ma.py -- 150 added for M2,
 PREREGISTRATION.md 2026-09-12), dist_pct/dist_atr/dist_z and the
 `above` state (features/distance.py), slope_log_k at k in {5, 21, 63}
@@ -28,12 +28,13 @@ joins it onto a panel already built by this module and re-applies this
 same `apply_lag` to just that one new column, rather than this module
 taking on an index-membership dependency for every caller.
 
-Not yet built (later scope, not this phase's): WMA/HMA/KAMA/VWMA, the full
-lookback grid, ribbon/regime features, and point-in-time `mktcap_decile`/
-`universe_flags` -- Phase 0's hygiene audit found the market-cap data
-underneath those too thin to build honestly right now (only 1,011 of 5,304
-active tickers have any `shares_outstanding` history, and none of it is
-point-in-time). `sector` is included as best-effort context but is
+Not in the panel: WMA/HMA/DEMA/KAMA/VWMA (`features/kernels.py`), ribbon
+(`features/ribbon.py`) and regime (`features/regime.py`) features, which the
+modules that need them compute locally; the full lookback grid; and
+point-in-time `mktcap_decile`/`universe_flags` -- Phase 0's hygiene audit
+found the market-cap data underneath those too thin to build honestly (only
+1,011 of 5,304 active tickers had any `shares_outstanding` history, and none
+of it was point-in-time). `sector` is included as best-effort context but is
 current-state-only, not point-in-time (`docs/limitations.md`), and is
 labelled as such in this module rather than silently treated as PIT-safe.
 """

@@ -6,11 +6,8 @@ CLI/plotting can drive it without touching detection code, and different
 asset-class/timeframe profiles are `PRESETS` entries (see SRConfig.PRESETS)
 rather than separate config files.
 
-Deliberately thin for now -- only the §3 "common concepts" knobs that
-Phase 0/1 (double top/bottom) actually need. Pattern-specific thresholds
-(cup depth %, VCP contraction sequence, triangle apex/convergence knobs,
-...) get added here alongside each pattern's own detector as later phases
-land, not speculatively up front.
+The §3 "common concepts" knobs come first, then each pattern's own
+thresholds (cup depth %, VCP contractions, triangle convergence, ...).
 """
 
 from __future__ import annotations
@@ -94,13 +91,10 @@ class PatternConfig:
     # within this multiple of the pattern's own formation duration
     # (breakout-level bar index minus first-pivot bar index).
     expire_lifespan_mult: float = 2.0
-    # (There was a `failed_breakout_reclaim_bars` knob here -- a fixed window
-    # after the breakout inside which a reclaim was treated as a failed
-    # breakout. Removed rather than retuned: a reclaim is indistinguishable
-    # from a throwback at the moment it happens, so the window length only
-    # chose which error to make, and no value resolves that. `lifecycle.
-    # _walk_post_breakout` now records the reclaim, keeps walking, and
-    # decides at the end of the resolution horizon -- see its docstring.)
+    # No fixed "failed breakout" window knob, on purpose: a reclaim is
+    # indistinguishable from a throwback at the moment it happens, so any
+    # window length only chooses which error to make (see `lifecycle.
+    # _walk_post_breakout`).
 
     # §7.3 resolution horizon: how long after a breakout the measured-move
     # target stays live before the match resolves EXPIRED_UNRESOLVED
@@ -240,12 +234,8 @@ class PatternConfig:
     # `cup_depth_hard_min/max_pct` are outer bounds
     # around the doc's own soft 12-50% depth range (same "hard floor
     # beneath an unbounded search" reasoning as double_top_symmetry_hard_
-    # gate_pct); `cup_depth_typical_min/max_pct` are the doc's literal
-    # "12-33% retracement" ideal range, soft-scored (reusing `duration_
-    # fit`'s own ramp shape for "ideal middle, tolerated further out,
-    # floors rather than zeroes") rather than hard-gated at 33%, matching
-    # the doc's own "flag as lower-confidence rather than rejecting
-    # outright" wording for the 33-50% band.
+    # gate_pct). Depth inside those bounds isn't scored: the doc's "12-33%
+    # retracement" ideal range has no component of its own.
     #
     # Roundedness is gated by FOUR checks, not one. `cup_roundedness_min_r2`
     # (§4.4 point 3's first approach) stays at 0.5 deliberately: measured
@@ -295,8 +285,6 @@ class PatternConfig:
     cup_rim_divergence_max_pct: float = 10.0
     cup_depth_hard_min_pct: float = 5.0
     cup_depth_hard_max_pct: float = 60.0
-    cup_depth_typical_min_pct: float = 12.0
-    cup_depth_typical_max_pct: float = 33.0
     cup_roundedness_min_r2: float = 0.5
     cup_apex_position_range: tuple[float, float] = (0.20, 0.80)
     cup_max_single_bar_move_frac: float = 0.35

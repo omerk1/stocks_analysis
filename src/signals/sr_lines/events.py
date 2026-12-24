@@ -17,7 +17,7 @@ classifying each interaction:
 - BODY_FAKE: the close itself ends up on the *other* side of the zone, but
   reclaims (close back on the established side) within `fakeout_reclaim_bars`
   -- this codebase's own established "Undercut and Rally" (U&R) term (see
-  docs/sr_lines_design_notes.md). Reclaim timing is baked into the
+  docs/features/sr_lines_design_notes.md). Reclaim timing is baked into the
   classification itself, so a resolved BODY_FAKE's `reclaimed`/`reclaimed_at`/
   `bars_to_reclaim` are always set (see the reclaim branch below).
 - BREAK: a body-close-beyond-zone that is *not* reclaimed within the window

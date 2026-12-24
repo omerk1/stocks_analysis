@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from src.signals.moving_averages.features import crossover
 from src.signals.moving_averages.modules import crossover_state as cs
 
 
@@ -54,17 +55,6 @@ def _synthetic_panel(n_tickers: int = 6, n_days: int = 400, seed: int = 0) -> pd
     return pd.concat(frames, ignore_index=True).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
-def test_prepare_adds_expected_columns():
-    panel = _synthetic_panel()
-    working = cs.prepare(panel)
-
-    for lb in cs.NEW_EMA_LOOKBACKS:
-        assert f"ema_{lb}" in working.columns
-    for pair_name in cs.PAIRS:
-        assert f"state_{pair_name}" in working.columns
-    assert "fwd_ret_21" in working.columns
-
-
 def test_local_ema_columns_are_lagged_one_bar():
     panel = _synthetic_panel(n_tickers=1, n_days=60)
     working = cs.add_local_ema_columns(panel)
@@ -102,8 +92,6 @@ def test_event_population_is_subset_of_matching_state():
     working = cs.prepare(panel)
     state_col = f"state_{cs.CLASSIC_PAIR}"
 
-    from src.signals.moving_averages.features import crossover
-
     events = crossover.crossover_events(working, state_col)
     golden_dates = events[events["crossover_type"] == cs.GOLDEN][["ticker", "date"]]
     merged = golden_dates.merge(working[["ticker", "date", state_col]], on=["ticker", "date"], how="left")
@@ -122,28 +110,24 @@ def test_spread_velocity_facet_table_shape_and_labels():
 
 
 def test_spread_velocity_excludes_rows_with_undefined_slope_not_treated_as_decelerating():
-    """Invariant #9: a row with an undefined slope_log_21 leg (e.g. inside
-    the MA's own warmup window) must be excluded from both facet
-    populations, not silently folded into "decelerating" by an arithmetic
-    NaN comparison defaulting False.
+    """Invariant #9: a row with an undefined slope_log_21 leg must be in
+    neither facet, not folded into "decelerating" by a NaN comparison -- so
+    dropping those rows up front must change nothing.
     """
-    panel = _synthetic_panel()
-    working = cs.prepare(panel)
-    fast_col, slow_col = cs.PAIRS[cs.CLASSIC_PAIR]
-    fast_slope = working[f"slope_log_21_{fast_col}"]
-    slow_slope = working[f"slope_log_21_{slow_col}"]
-    valid = fast_slope.notna() & slow_slope.notna()
-    assert (~valid).any(), "fixture must exercise the undefined-slope warmup region"
+    working = cs.prepare(_synthetic_panel(n_days=500))
+    fast_col, _ = cs.PAIRS[cs.CLASSIC_PAIR]
+    slope_col = f"slope_log_21_{fast_col}"
+    events = crossover.crossover_events(working, f"state_{cs.CLASSIC_PAIR}")
+    golden = events[events["crossover_type"] == cs.GOLDEN][["ticker", "date"]]
+    # Undefined slopes on real event days: wrongly counted, they'd show up in n_events.
+    is_golden = pd.MultiIndex.from_frame(working[["ticker", "date"]]).isin(pd.MultiIndex.from_frame(golden))
+    countable = working[["fwd_ret_21", *cs.C2_MATCH_COLS]].notna().all(axis=1)
+    assert (is_golden & countable).any(), "fixture must have countable golden crosses"
+    working.loc[is_golden, slope_col] = float("nan")
 
-    undefined_rows = working[~valid]
     facets = cs.spread_velocity_facet_table(working)
-    # Every row counted in either facet cell's n_events must come from the
-    # valid population -- checked indirectly via the population sizes: the
-    # two facet cells' underlying restrictions never draw from `~valid`.
-    accelerating_restricted = working[valid & ((fast_slope - slow_slope) > 0)]
-    decelerating_restricted = working[valid & ((fast_slope - slow_slope) <= 0)]
-    assert len(accelerating_restricted) + len(decelerating_restricted) == valid.sum()
-    assert len(undefined_rows) == (~valid).sum()
+    without_undefined = cs.spread_velocity_facet_table(working[working[slope_col].notna()])
+    pd.testing.assert_frame_equal(facets, without_undefined)
 
 
 def test_kill_criterion_fires_when_every_cell_is_near_zero():

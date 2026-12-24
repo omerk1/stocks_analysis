@@ -110,31 +110,29 @@ def test_c0_delta_compares_against_the_whole_panel_including_the_event_group():
 
 # ---- the Phase 1 gate itself ----
 
-def test_pipeline_recovers_the_planted_effect_at_the_right_magnitude():
-    results = run_validation()
+@pytest.fixture(scope="module")
+def results():
+    return run_validation()
 
+
+def test_pipeline_recovers_the_planted_effect_at_the_right_magnitude(results):
     assert abs(results["recovered_planted"] - PLANT_MAGNITUDE) < RECOVERY_TOLERANCE
 
 
-def test_pipeline_reports_nothing_on_the_null_dataset():
-    results = run_validation()
-
+def test_pipeline_reports_nothing_on_the_null_dataset(results):
     assert abs(results["recovered_null"]) < RECOVERY_TOLERANCE
 
 
-def test_lookahead_shift_degrades_the_recovered_effect():
+def test_lookahead_shift_degrades_the_recovered_effect(results):
     """DESIGN.md §7.2: shift every feature forward one day and confirm
     results degrade. Not a strict "must vanish" -- above/below a 5-day SMA
     is autocorrelated day to day, so some residual recovery is expected --
     but it must fall well below the correctly-lagged recovery.
     """
-    results = run_validation()
-
     assert abs(results["recovered_shifted"]) < abs(results["recovered_planted"]) * SHIFT_DEGRADATION_RATIO
 
 
-def test_gate_verdict_all_pass_on_the_default_synthetic_run():
-    results = run_validation()
+def test_gate_verdict_all_pass_on_the_default_synthetic_run(results):
     verdict = gate_verdict(results)
 
     assert all(verdict.values()), verdict

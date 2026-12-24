@@ -100,7 +100,7 @@ class TouchCounts:
     conviction, but in every one of them the level was tested and still
     respected -- and all four roll into `total`. A resolved BODY_FAKE
     ("Undercut and Rally", this codebase's own established term -- see
-    docs/sr_lines_design_notes.md -- a close-beyond-zone that reclaimed
+    docs/features/sr_lines_design_notes.md -- a close-beyond-zone that reclaimed
     within `fakeout_reclaim_bars`) genuinely counts as a touch here: the
     level ultimately held, just via a slower, weaker path than a same-bar
     touch or wick-fake. `breaks` is tracked on its own axis (the level did

@@ -23,8 +23,6 @@ TIINGO = "tiingo"
 TIINGO_SPLIT_ONLY = "tiingo_split_only"
 FRED = "fred"
 
-BAR_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "is_partial"]
-
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS {table} (
     ticker TEXT NOT NULL,

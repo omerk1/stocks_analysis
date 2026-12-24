@@ -38,7 +38,6 @@ import pandas as pd
 from src.models import trading, trial_log
 from src.models.ablation import B4_COLUMNS, cell_frame, check_features, check_labels, oos_predictions, seed_mean
 from src.models.excess_target import FROZEN_IDS, SEEDS, beta, frozen_predictions, overlap
-from src.models.features import reversal as reversal_features
 from src.models.features.cache import read_feature_cache
 from src.models.inference import archive_draws, per_date_diff
 from src.models.labels.barriers import BarrierCell

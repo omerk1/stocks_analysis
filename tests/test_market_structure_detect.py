@@ -1,5 +1,4 @@
 import pandas as pd
-import pytest
 
 from src.foundation.market_common.models import Pivot, PivotKind, Timeframe
 from src.signals.market_structure.config import MarketStructureConfig

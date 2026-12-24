@@ -174,10 +174,12 @@ def test_redecision_reuses_stored_polygon_listings(conn, tmp_path):
     assert status == "name_mismatch"
 
 
-def test_load_company_names_reads_current_and_former_names(tmp_path):
+def test_company_names_reads_current_and_former_names(tmp_path):
     zip_path = _submissions(tmp_path, {1326801: ("Meta Platforms, Inc.", ["FACEBOOK INC"])})
-    names = tr.load_company_names(zip_path, {1326801, 7})
-    assert names == {1326801: ["Meta Platforms, Inc.", "FACEBOOK INC"], 7: []}
+    with zipfile.ZipFile(zip_path) as zf:
+        available = set(zf.namelist())
+        assert tr.company_names(zf, available, 1326801) == ["Meta Platforms, Inc.", "FACEBOOK INC"]
+        assert tr.company_names(zf, available, 7) == []
 
 
 def test_candidates_check_only_the_latest_membership_block(conn):

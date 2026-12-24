@@ -5,10 +5,9 @@ resolve directly to INVALIDATED or EXPIRED before any breakout ever happens.
 Deliberately generic over *how* a pattern's trigger level is expressed:
 `trigger_at(bar_index) -> float` and `pre_breakout_invalidated_at(bar_index)
 -> bool` are callables the detector builds from its own geometry, not
-assumptions baked in here -- a flat neckline (double top/bottom, this
-phase's only caller) passes a constant-returning `trigger_at`; a sloped
-H&S neckline or a triangle boundary (later phases) can pass a real
-per-bar-index function without this module changing at all.
+assumptions baked in here -- a flat neckline (double top/bottom) passes a
+constant-returning `trigger_at`; a sloped H&S neckline or a triangle
+boundary passes a real per-bar-index function.
 
 Status granularity, matching the design doc's own architecture diagram
 (§1: "CONFIRMED -> (ACTIVE -> HIT_TARGET | INVALIDATED | EXPIRED)"):
@@ -86,14 +85,11 @@ def _walk_post_breakout(
     **A reclaim does not end the walk.** At the moment price closes back
     through the trigger level, a throwback (Bulkowski: revisits the level,
     then continues to target) and a false breakout are *indistinguishable* --
-    only what happens afterward separates them. This used to terminate
-    immediately as INVALIDATED_FAILED_BREAKOUT if the reclaim landed inside a
-    fixed `failed_breakout_reclaim_bars` window, which meant the window
-    length was really a choice about which error to make: measured across
-    28,514 real breakouts, widening it from 5 to 10 bars would have
-    relabelled 14.1% of genuine target-reaching matches as failures, and 20
-    bars would have relabelled 24.7%. Any fixed window just picks a point on
-    that tradeoff instead of resolving it.
+    only what happens afterward separates them. Failing the match when the
+    reclaim lands inside a fixed window would only choose which error to
+    make: across 28,514 real breakouts, widening such a window from 5 to 10
+    bars relabels 14.1% of genuine target-reaching matches as failures, and
+    20 bars relabels 24.7%.
 
     So the reclaim is recorded and the walk continues. Target-hit always
     wins: a match that reclaims and then reaches target is a throwback, which

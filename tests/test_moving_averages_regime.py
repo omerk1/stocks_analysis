@@ -34,30 +34,6 @@ def test_efficiency_ratio_is_nan_during_warmup():
     assert er.iloc[:5].isna().all()
 
 
-def test_efficiency_ratio_matches_kama_own_inline_formula():
-    """Cross-check against `features/kernels.py::kama`'s own inline `er` --
-    PREREGISTRATION.md's own explicit requirement that this be the
-    identical formula, not just a similar one.
-    """
-    from src.signals.moving_averages.features import kernels
-
-    rng = np.random.default_rng(0)
-    close = pd.Series(100 + np.cumsum(rng.normal(0, 1, 60)))
-
-    er_standalone = regime.efficiency_ratio(close, period=10)
-
-    change = (close - close.shift(10)).abs()
-    volatility = close.diff().abs().rolling(10).sum()
-    er_inline = (change / volatility).fillna(0.0)
-
-    # kama's own inline version fillna(0.0)s the warmup; the standalone
-    # version leaves it NaN (CLAUDE.md invariant #9) -- compare only the
-    # defined region.
-    defined = er_standalone.notna()
-    assert defined.sum() > 0
-    np.testing.assert_allclose(er_standalone[defined], er_inline[defined], rtol=1e-10)
-
-
 def test_adx_is_high_for_a_strong_uptrend():
     n = 60
     close = pd.Series(100 + np.arange(n, dtype=float))
@@ -69,7 +45,6 @@ def test_adx_is_high_for_a_strong_uptrend():
 
 def test_adx_is_low_for_flat_chop():
     n = 60
-    rng = np.random.default_rng(1)
     # Tight, mean-reverting oscillation -- no directional persistence.
     close = pd.Series(100 + np.sin(np.linspace(0, 40 * np.pi, n)) * 0.01)
     high = close + 0.02

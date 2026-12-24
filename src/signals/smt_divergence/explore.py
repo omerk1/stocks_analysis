@@ -193,12 +193,6 @@ def _variant_rows(ev: pd.DataFrame) -> dict[str, pd.DataFrame]:
     }
 
 
-def _count_line(df: pd.DataFrame) -> str:
-    n, d = len(df), df["signal_date"].nunique()
-    yrs = 12.0
-    return f"{n:,} | {d:,} | {n / yrs:,.0f}"
-
-
 def _md_table(df: pd.DataFrame) -> str:
     cols = list(df.columns)
     lines = ["| " + " | ".join(map(str, cols)) + " |", "|" + "---|" * len(cols)]

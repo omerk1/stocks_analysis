@@ -1,7 +1,6 @@
 """New MA kernel families for M8's horse race (DESIGN.md lines ~930-934,
 PREREGISTRATION.md, 2026-09-24). Module-local -- WMA/HMA/DEMA/KAMA/VWMA are
-NOT added to the shared cached panel (a sibling M10 fork owns
-`features/panel.py` exclusively this batch); every function here takes and
+NOT in the shared cached panel; every function here takes and
 returns a plain `pd.Series` (the same calling convention
 `market_common.indicators.sma`/`ema` already use), so `modules/
 kernel_horse_race.py` applies them per-ticker via
@@ -31,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from src.foundation.market_common.indicators import ema as ema_fn
+from src.signals.moving_averages.features.regime import efficiency_ratio
 
 
 def wma(close: pd.Series, period: int) -> pd.Series:
@@ -80,9 +80,7 @@ def kama(close: pd.Series, er_period: int = 10, fast: int = 2, slow: int = 30) -
     test is still reported as a diagnostic number, just not treated as a
     parameter search target.
     """
-    change = (close - close.shift(er_period)).abs()
-    volatility = close.diff().abs().rolling(er_period).sum()
-    er = (change / volatility).fillna(0.0)
+    er = efficiency_ratio(close, er_period).fillna(0.0)
     fast_sc = 2 / (fast + 1)
     slow_sc = 2 / (slow + 1)
     smoothing = (er * (fast_sc - slow_sc) + slow_sc) ** 2

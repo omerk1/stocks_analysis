@@ -38,7 +38,6 @@ from src.analysis.divergence_study_common import (
     fmt_quantiles,
     load_dev_events,
 )
-from src.foundation.data_processing import db
 from src.foundation.market_common import data as data_mod
 from src.foundation.market_common import derived_db, indicators
 from src.foundation.market_common.models import PivotKind, Timeframe

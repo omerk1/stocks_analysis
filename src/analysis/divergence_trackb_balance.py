@@ -3,7 +3,7 @@ prerequisite 3. COVARIATES ONLY: no outcome column is read anywhere in
 this module, so the matching can be reviewed and tuned before anything is
 unblinded, without multiple-testing consequences.
 
-Assembles the two sides exactly as the eventual run script will:
+Assembles the two sides exactly as the run script (`divergence_trackb_run.py`) does:
 
 - Events: RSI regular divergences, p2 in 2010-01-01..2021-12-31, PIT
   S&P 500 + Nasdaq-100 membership at p2 (rename-aware), context class

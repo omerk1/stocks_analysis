@@ -138,28 +138,12 @@ def _upsert_fib_set_no_commit(conn: sqlite3.Connection, fib_set: FibSet, run_id:
     return persisted_id
 
 
-def upsert_fib_set(conn: sqlite3.Connection, fib_set: FibSet, run_id: str) -> str:
-    """Insert or refresh one FibSet + its child levels, keyed by the
-    swing's own natural key (ticker, timeframe, origin_date, end_date,
-    scale_mult). Returns the row's persisted id (== fib_set.id on first
-    insert, the pre-existing id on a re-run) -- callers don't need to
-    track which case happened.
-
-    Single-set convenience wrapper that commits immediately. For
-    persisting a whole detection run's selected sets, use
-    `upsert_fib_sets` instead -- it shares one commit across the batch
-    rather than one per set.
-    """
-    persisted_id = _upsert_fib_set_no_commit(conn, fib_set, run_id)
-    conn.commit()
-    return persisted_id
-
-
 def upsert_fib_sets(conn: sqlite3.Connection, fib_sets: list[FibSet], run_id: str) -> dict[str, str]:
     """Insert/refresh every fib_set in one transaction, returning
-    {fib_set.id: persisted_id} for each. Same result shape cli.py
-    previously built itself via a dict comprehension over per-set
-    `upsert_fib_set` calls, but with a single shared commit -- matching
+    {fib_set.id: persisted_id} for each. Each set is keyed by the swing's own
+    natural key (ticker, timeframe, origin_date, end_date, scale_mult), so the
+    persisted id is fib_set.id on first insert and the existing id on a
+    re-run. One shared commit for the batch -- matching
     gaps.store.upsert_gaps / divergences.store.upsert_divergences /
     avwap.store.upsert_anchors, which all batch-commit their whole list
     rather than committing once per row. Guards against a crash partway

@@ -1,9 +1,7 @@
 """Distance-from-MA features (DESIGN.md §4.3, "Position").
 
-Phase 2's starting subset: `dist_pct`, `dist_atr`, `dist_z`, and the
-`above` state boolean. `dist_pctile`, `days_above`/`days_below`,
-`touched_today`, and `near_atr` are §4.3 features not in this phase's
-scope.
+`dist_pct`, `dist_atr`, `dist_z`, and the `above` state boolean. Run lengths
+are in `features/state.py`, touches in `features/touch.py`.
 """
 
 from __future__ import annotations

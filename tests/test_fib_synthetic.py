@@ -309,8 +309,7 @@ def test_rerunning_detection_and_storing_is_idempotent(sqlite_market_db):
             derived_conn, "fibonacci", "AAPL", "daily", None, "{}",
             result.quality.rows_dropped, result.quality.unreliable,
         )
-        for fib_set in result.selected_sets:
-            store_mod.upsert_fib_set(derived_conn, fib_set, run_id)
+        store_mod.upsert_fib_sets(derived_conn, result.selected_sets, run_id)
         n_sets = derived_conn.execute("SELECT COUNT(*) FROM fib_sets").fetchone()[0]
         n_levels = derived_conn.execute("SELECT COUNT(*) FROM fib_levels").fetchone()[0]
         counts.append((n_sets, n_levels))

@@ -255,7 +255,7 @@ def test_diagonal_events_are_classified_against_the_moving_band_not_a_fixed_one(
     # Confirms the band actually moved meaningfully between bar 5 and bar
     # 40 -- otherwise this test wouldn't distinguish "tracks the moving
     # band" from "happened to work against a fixed snapshot."
-    zone_lo_5, zone_hi_5 = cand.zone_at(5)
+    _, zone_hi_5 = cand.zone_at(5)
     zone_lo_40, _ = cand.zone_at(40)
     assert zone_lo_40 > zone_hi_5
 

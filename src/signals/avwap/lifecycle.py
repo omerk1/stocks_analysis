@@ -1,8 +1,7 @@
 """Interaction tracking against an anchor's own AVWAP line.
 
-`compute.anchored_vwap` already computes a full, zero-lookahead series --
-previously the only thing ever read from it was `.iloc[-1]`, a bare
-snapshot. This walks the same series against `bars["close"/"high"/"low"]`
+`compute.anchored_vwap` computes a full, zero-lookahead series, of which
+`.iloc[-1]` is only a snapshot. This walks the same series against `bars["close"/"high"/"low"]`
 from the anchor date onward, the same "how has price actually interacted
 with this line" question `sr_lines/events.py` and `fibonacci/lifecycle.py`
 already ask of a zone/level -- including the same "a zone/tolerance band,

@@ -7,12 +7,8 @@ them into one confidence in [0, 1] plus a `notes` list -- e.g.
 visible per component during tuning instead of one opaque number (§6.1's own
 stated reasoning for keeping these un-collapsed).
 
-Deliberately thin for now, same as config.py: only the pattern-agnostic
-sub-metrics Phase 1 (double top/bottom) needs. Pattern-specific cleanliness
-additions (H&S time symmetry, triangle convergence quality, cup roundedness
-R², VCP contraction-monotonicity strictness) get added alongside each
-detector as later phases land, not built ahead of any pattern that needs
-them.
+Only the sub-metrics shared between patterns, plus the combination step;
+pattern-specific ones sit with their detector.
 """
 
 from __future__ import annotations

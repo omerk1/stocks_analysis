@@ -39,13 +39,6 @@ def _synthetic_panel(n_tickers: int = 6, n_days: int = 400, seed: int = 0) -> pd
     return pd.concat(frames, ignore_index=True).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
-def test_prepare_adds_expected_columns():
-    panel = _synthetic_panel()
-    working = rcl.prepare(panel)
-    for col in ("ema_10", "above_ema_10", "er_raw", "adx_raw", "er_regime", "adx_regime", "fwd_ret_21", "above_kama"):
-        assert col in working.columns
-
-
 def test_regime_features_are_one_bar_lagged():
     """The regime bucket used to condition row t's forward return must be
     knowable as of t-1's close -- checked directly, not assumed.

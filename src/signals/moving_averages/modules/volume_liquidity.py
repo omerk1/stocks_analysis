@@ -17,7 +17,8 @@ from __future__ import annotations
 import pandas as pd
 
 from src.signals.moving_averages.features import ma, state
-from src.signals.moving_averages.features.liquidity import dollar_volume, relative_volume, vwma
+from src.signals.moving_averages.features.kernels import vwma
+from src.signals.moving_averages.features.liquidity import dollar_volume, relative_volume
 from src.signals.moving_averages.features.panel import apply_lag
 from src.signals.moving_averages.labels.forward_returns import forward_return
 from src.signals.moving_averages.stats.controls import c1_delta, cross_sectional_bucket

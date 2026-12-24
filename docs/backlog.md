@@ -85,7 +85,8 @@ here first.
   - Archive bootstrap draws so FDR p-values aren't Wald back-outs of CIs.
   - Decile spread is 10/9 × top-minus-bottom; add a `spread_kind` or document it in DESIGN §6.1.
   - `validate-synth` plants +3%/21d and never exercises C2 or the bootstrap; add a planted effect at ~0.3%.
-  - Cleanups: `kama` should import `regime.efficiency_ratio`; one shared `per_date_median_corr`, VWMA and `_cell_row`; `kernel_space_scan.py` runs at import; `cross_sectional_bucket(duplicates="drop")` can silently return fewer buckets; `state_run_id` assumes a unique index; the sector merge has no duplicate guard; `annualize` should require `horizon`.
+  - **Crossover quality facets count days that aren't crosses.** `crossover_state._cell_row` finds events after the facet has dropped rows, so a gap in the rows reads as a fresh cross. On a quarter of the panel's tickers (102, 2010–2021, event dates only), most counted golden-cross days are not crosses in "decelerating" (655 of 723) and "not above both" (684 of 739), and about a third in "slope rising" (215 of 666) and "slope falling" (158 of 500). The six 50/200 facet rows in `EXPERIMENTS.csv` are affected (all inconclusive, tier 4); the 10 primary cells are not, they use the whole panel. Fix: find events on the full panel, then restrict; re-run under a dated pre-registration addendum.
+  - Cleanups: one shared `per_date_median_corr` and `_cell_row`; `kernel_space_scan.py` runs at import; `cross_sectional_bucket(duplicates="drop")` can silently return fewer buckets; `state_run_id` assumes a unique index; the sector merge has no duplicate guard; `annualize` should require `horizon`.
 
 ## LLM
 

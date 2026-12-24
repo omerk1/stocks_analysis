@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from src.llm.gemini import Reply, Usage
 from src.llm.strategy_spec import elicit as el
-from src.llm.strategy_spec.elicit import _ANSWER_MODELS, Question, apply_answer, elicit, next_question
+from src.llm.strategy_spec.elicit import _ANSWER_MODELS, apply_answer, elicit, next_question
 from src.llm.strategy_spec.schema import (
     Control, Duration, Proximity, Rule, Setting, Signal, Size, SpecField, StrategySpec, Trigger, UnsupportedRequest,
     find_gaps)

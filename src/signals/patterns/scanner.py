@@ -46,10 +46,8 @@ def scan_bars(
 ) -> list[PatternMatch]:
     """Pure function over an already-loaded bars frame -- extracts pivots
     once (config.pivot_atr_mult) and shares them across every registered
-    detector. The fuller design wants different pivot granularity per
-    pattern (§2c: VCP wants fine-grained pivots, H&S coarser) -- Phase 1's
-    single detector doesn't need that yet, so this stays one shared pivot
-    pass for now; per-detector granularity is a later-phase concern.
+    detector. The design (§2c) wants different pivot granularity per pattern
+    (VCP fine-grained, H&S coarser); that isn't implemented.
 
     No DB access, no as_of handling -- callers/tests wanting a specific
     pivot set can build it themselves and call a detector's own `scan`
