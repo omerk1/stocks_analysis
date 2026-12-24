@@ -24,7 +24,7 @@ from src.signals.moving_averages.features.panel import apply_lag
 from src.signals.moving_averages.labels.forward_returns import forward_return
 from src.signals.moving_averages.labels.path_metrics import forward_max_drawdown
 from src.signals.moving_averages.stats.controls import c0_delta, c1_delta, c2_delta, cross_sectional_bucket
-from src.signals.moving_averages.stats.costs import annualize, cost_hurdle, signals_per_year
+from src.signals.moving_averages.stats.costs import cost_hurdle, signals_per_year
 from src.signals.moving_averages.stats.inference import InsufficientBlocksError, block_bootstrap_delta
 from src.signals.moving_averages.stats.shape import distribution_shape, hit_rate_deltas
 
@@ -39,7 +39,6 @@ HORIZON = 21
 SLOPE_K = 21
 RIBBON_LOOKBACKS = (10, 20, 50, 100, 200)
 NEW_LOOKBACKS = (10, 100)  # not in the shared cached panel -- built here
-CACHED_LOOKBACKS = (20, 50, 200)  # already have slope_log_21_sma_k cached
 N_RUNGS = len(RIBBON_LOOKBACKS)
 C2_MATCH_COLS = ("mom_tercile", "vol_tercile", "sector")
 

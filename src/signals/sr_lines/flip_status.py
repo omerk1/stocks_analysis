@@ -30,8 +30,8 @@ def is_confirmation_event(event: Event) -> bool:
     least as strong "level respected" evidence as a wick-only touch (price
     actually traded inside the zone and still snapped back). A non-pending
     BODY_FAKE also qualifies: it's the same "undercut and rally" evidence
-    resilience.py already grades as weaker-but-real proof of respect (see
-    docs/sr_lines_design_notes.md) -- price tried to fall back through the
+    `scoring._resilience` grades as weaker-but-real proof of respect (see
+    docs/features/sr_lines_design_notes.md) -- price tried to fall back through the
     zone toward the old side and failed, closing back on the new side. A
     *pending* BODY_FAKE hasn't resolved yet and must not count.
     """

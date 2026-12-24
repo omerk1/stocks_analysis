@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
 
 from src.signals.moving_averages.modules import linear_filter_diagnostic as lfd
 

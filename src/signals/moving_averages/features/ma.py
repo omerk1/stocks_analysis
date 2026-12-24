@@ -1,11 +1,8 @@
 """MA family computation (DESIGN.md §4.1-4.2).
 
-Phase 2's starting subset: SMA and EMA only, lookbacks {20, 50, 150, 200}.
-WMA/HMA/KAMA/VWMA and the full lookback grid (§4.2's ultra-short/short/
-intermediate/long/weekly/monthly buckets) are later scope, not this
-phase's -- and matching them by lag (§4.1's `lag_matched_family_set`)
-only matters once there's more than one family's *kernel shape* to
-compare, which isn't yet true here.
+The cached panel's families: SMA and EMA only, lookbacks {20, 50, 150, 200}.
+The other kernels (WMA/HMA/DEMA/KAMA/VWMA) and matching them by lag live in
+`features/kernels.py`.
 
 150 added for M2 (PREREGISTRATION.md, 2026-09-12) -- Minervini's Trend
 Template needs SMA150 directly (criteria 1/2/4), and it's already in

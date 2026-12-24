@@ -73,15 +73,12 @@ def conn():
     c.close()
 
 
-def test_build_features_from_the_database(conn, tmp_path):
+def test_build_features_from_the_database(conn):
     f = baseline.build_features(conn, ["AAA", "BBB"], "2020-01-01", "2021-12-31")
     assert f["date"].min() >= pd.Timestamp("2020-01-01") and f["date"].max() <= pd.Timestamp("2021-12-31")
     assert f["mom_12_1"].notna().all()  # warm-up bars were read from before `start`
     assert (f.loc[f["ticker"] == "AAA", "sector"] == "Technology").all()
     assert f.loc[f["ticker"] == "BBB", "sector"].isna().all()  # empty sector is unknown, not a category
-    path = baseline.write_features(f, tmp_path, {"start": "2020-01-01", "end": "2021-12-31"})
-    back = baseline.read_features(tmp_path)
-    assert path.exists() and len(back) == len(f) and back.attrs["manifest"]["feature_basis"] == "total_return"
 
 
 def test_build_features_refuses_the_holdout(conn):

@@ -52,7 +52,7 @@ import pandas as pd
 
 from src.signals.moving_averages.features.panel import apply_lag
 from src.signals.moving_averages.labels.forward_returns import forward_return
-from src.signals.moving_averages.stats.controls import c2_delta, cross_sectional_bucket
+from src.signals.moving_averages.stats.controls import cross_sectional_bucket
 from src.signals.moving_averages.stats.inference import (
     InsufficientBlocksError,
     block_bootstrap_delta,
@@ -224,7 +224,6 @@ def decisive_test(
     """
     event_col = _flip_event_col(lookback)
     price_col = _flip_price_driven_col(lookback)
-    dropoff_col = _flip_dropoff_driven_col(lookback)
 
     working = panel.dropna(subset=[event_col, "fwd_ret_21", *C2_MATCH_COLS]).copy()
     flips = working[working[event_col].astype(bool)].copy()

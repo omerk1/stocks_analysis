@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from src.foundation.data_processing import db
 from src.foundation.market_common.price_basis import MODULE_PRICE_BASIS, source_for
 
 

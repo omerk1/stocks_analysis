@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from src.models import ablation, trial_log
-from src.models.ablation import INCONCLUSIVE, NULL, PASS, PREREGISTERED, Experiment, Step
+from src.models.ablation import INCONCLUSIVE, NULL, PASS, PREREGISTERED, Experiment
 from src.models.features.registry import check_columns, model_input, model_specs
 from src.models.learners import BoostingConfig
 from src.models.synthetic import PlantedSpec, planted_panel

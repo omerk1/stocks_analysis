@@ -209,15 +209,6 @@ def names_match(old_name: str | None, candidates: list[str]) -> bool:
     return False
 
 
-def load_company_names(submissions_zip: str | Path, ciks: set[int]) -> dict[int, list[str]]:
-    """Current plus former names for each CIK in `ciks`, from SEC's bulk
-    `submissions.zip` (one `CIK##########.json` per filer, with `name` and
-    `formerNames`). A CIK missing from the archive maps to []."""
-    with zipfile.ZipFile(submissions_zip) as zf:
-        available = set(zf.namelist())
-        return {cik: company_names(zf, available, cik) for cik in ciks}
-
-
 # Statuses decided after the name check passed: the CIK is the old company's.
 VERIFIED_STATUSES = ("matched", "low_coverage", "ambiguous", "no_current_ticker")
 CIK_NOT_IN_SEC = "CIK not in submissions.zip"

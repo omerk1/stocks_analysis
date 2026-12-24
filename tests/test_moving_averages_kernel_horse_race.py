@@ -49,13 +49,6 @@ def _synthetic_panel(n_tickers: int = 6, n_days: int = 400, seed: int = 0) -> pd
     return pd.concat(frames, ignore_index=True).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
-def test_add_family_columns_adds_expected_columns():
-    panel = _synthetic_panel()
-    working = khr.add_family_columns(panel)
-    for family in khr.NEW_LOCAL_FAMILIES:
-        assert khr.ABOVE_COLUMNS[family] in working.columns
-
-
 def test_new_local_family_columns_are_lagged_one_bar():
     panel = _synthetic_panel(n_tickers=1, n_days=300)
     working = khr.add_family_columns(panel)
@@ -79,14 +72,6 @@ def test_above_columns_are_na_during_warmup_not_false():
     panel = _synthetic_panel(n_tickers=1, n_days=60)
     working = khr.add_family_columns(panel)
     assert pd.isna(working["above_dema_matched"].iloc[0])
-
-
-def test_prepare_adds_expected_columns():
-    panel = _synthetic_panel()
-    working = khr.prepare(panel)
-    assert "fwd_ret_21" in working.columns
-    assert "mom_tercile" in working.columns
-    assert "vol_tercile" in working.columns
 
 
 def test_family_table_shape_and_effective_n_fields():

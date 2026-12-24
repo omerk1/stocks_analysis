@@ -181,7 +181,6 @@ def _cell(
     unchanged, same pattern `modules/baseline_state.py::_cell_row` and
     every sibling module's own `_cell_row` use.
     """
-    unrestricted = working.dropna(subset=[group_col, value_col])
     mask = c2_eligible_mask(working, group_col, value_col, match_cols=list(match_cols))
     restricted = working[mask]
 

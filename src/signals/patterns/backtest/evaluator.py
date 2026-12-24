@@ -59,7 +59,6 @@ from typing import Callable, Sequence
 import numpy as np
 import pandas as pd
 
-from src.foundation.data_processing import db
 from src.foundation.market_common import data as data_mod
 from src.foundation.market_common import derived_db
 from src.foundation.market_common.models import Direction, Timeframe

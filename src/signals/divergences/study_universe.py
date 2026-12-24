@@ -4,10 +4,6 @@ membership filter. One implementation, imported by both step-0 and the
 Track-B scripts -- the study's event and control pools both pass through
 this filter, which is exactly where two silently-diverging copies would
 produce plausible wrong pools.
-
-The rename mapping comes from ticker_renames.apply_renames; that module's
-polygon_client dependency is now lazy (constructed only by its own CLI), so
-importing the helper no longer needs the `polygon` package.
 """
 
 from __future__ import annotations

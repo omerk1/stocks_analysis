@@ -1,8 +1,6 @@
 """Volume/liquidity features (DESIGN.md line ~971, M12 -- "Volume and
-liquidity interaction"). Module-local, not part of the cached panel
-(`features/panel.py`'s own docstring: "Not yet built... VWMA" -- this adds
-a minimal, module-local VWMA stub for M12's own use, not the general MA-
-kernel infrastructure DESIGN assigns to M8).
+liquidity interaction"). Module-local, not part of the cached panel. The
+VWMA M12 also uses is `features/kernels.py::vwma`.
 
 Every function here takes raw per-ticker `close`/`volume` series (the
 panel's own un-lagged OHLCV columns, `_NON_FEATURE_COLUMNS` in
@@ -44,16 +42,3 @@ def dollar_volume(close: pd.Series, volume: pd.Series) -> pd.Series:
     the input to it). No warmup -- defined wherever close/volume are.
     """
     return close * volume
-
-
-def vwma(close: pd.Series, volume: pd.Series, window: int) -> pd.Series:
-    """Volume-weighted moving average over the trailing `window` days:
-    sum(close * volume) / sum(volume). A minimal, module-local stub -- M8
-    (DESIGN's own owner of the general MA-kernel-family infrastructure)
-    will eventually build a fuller VWMA; this is only what M12 needs to
-    compute `vwma_sma_divergence` at the same lookbacks the cached panel's
-    SMA already uses. NaN for the first `window` - 1 rows, same warmup
-    shape as `compute_ma`'s own SMA.
-    """
-    dollar = close * volume
-    return dollar.rolling(window).sum() / volume.rolling(window).sum()

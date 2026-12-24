@@ -59,9 +59,7 @@ from src.signals.moving_averages.stats.controls import (
     cross_sectional_bucket,
 )
 from src.signals.moving_averages.stats.costs import (
-    ci_clears_cost,
     cost_hurdle,
-    point_clears_cost,
     signals_per_year,
 )
 from src.signals.moving_averages.stats.inference import (

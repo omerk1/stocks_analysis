@@ -66,8 +66,7 @@ def test_smoke_real_aapl_daily_detection_and_store():
         derived_conn, "fibonacci", "AAPL", "daily", None, "{}",
         result.quality.rows_dropped, result.quality.unreliable,
     )
-    for fib_set in result.selected_sets:
-        store_mod.upsert_fib_set(derived_conn, fib_set, run_id)
+    store_mod.upsert_fib_sets(derived_conn, result.selected_sets, run_id)
 
     stored_count = derived_conn.execute("SELECT COUNT(*) FROM fib_sets").fetchone()[0]
     assert stored_count == len(result.selected_sets)

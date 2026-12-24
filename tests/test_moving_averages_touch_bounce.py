@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.signals.moving_averages.features.placebo_ma import GROUPS, dist_atr_column
 from src.signals.moving_averages.features.touch import CHOP, FROM_ABOVE, HOLD

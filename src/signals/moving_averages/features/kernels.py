@@ -1,7 +1,6 @@
 """New MA kernel families for M8's horse race (DESIGN.md lines ~930-934,
 PREREGISTRATION.md, 2026-09-24). Module-local -- WMA/HMA/DEMA/KAMA/VWMA are
-NOT added to the shared cached panel (a sibling M10 fork owns
-`features/panel.py` exclusively this batch); every function here takes and
+NOT in the shared cached panel; every function here takes and
 returns a plain `pd.Series` (the same calling convention
 `market_common.indicators.sma`/`ema` already use), so `modules/
 kernel_horse_race.py` applies them per-ticker via

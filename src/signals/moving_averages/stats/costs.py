@@ -1,8 +1,6 @@
 """Cost annotation (DESIGN.md §6.10; CLAUDE.md invariant #8: "Any claim
 implying trading carries `signals_per_year × cost` next to the gross
-number"). Added for M1's cost check -- previously computed ad hoc and
-reported only in conversation/PREREGISTRATION.md prose, not as reproducible
-code, which is exactly the gap invariant #8 exists to prevent.
+number").
 
 `signals_per_year` measures turnover directly off the panel (state-flip
 count per ticker-year) rather than assuming a number -- PREREGISTRATION.md's

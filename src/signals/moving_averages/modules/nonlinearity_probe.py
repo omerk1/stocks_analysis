@@ -2,7 +2,6 @@
 lines ~867-887; PREREGISTRATION.md, 2026-09-25).
 
 Track B. DESIGN's own framing, restated in this module's own terms: M16
-(a sibling Batch-4 module, run in parallel, not sequenced before this one)
 establishes that MA rules are linear filters of past returns. That has a
 blind spot -- any information carried by the *asymmetry* or *composition*
 of a return path, not just its net displacement, is invisible to every
@@ -13,15 +12,14 @@ rank-within-range (stochastics %K, M17.3) -- DESIGN's own explicit framing
 for the report: "a structured test of three distinct mathematical
 operations," not "we also tested some oscillators."
 
-**Deferred, not silently dropped**: M17.1's own DESIGN text asks whether
-`ppo`/MACD "clusters with the MA-spread features in kernel space" -- that
-specific cross-check needs M16's own kernel-clustering output, which does
-not exist yet (M16 runs in parallel, in its own worktree, not landed
-before this module). Substituted here with a direct per-date median
+**Substituted, not silently dropped**: M17.1's own DESIGN text asks whether
+`ppo`/MACD "clusters with the MA-spread features in kernel space". That
+comparison was not run (M16's kernel clustering, `stats/kernel_space.py`,
+landed after this module's result). Substituted here with a direct per-date median
 Spearman correlation against two representative MA-spread features
 (`dist_pct_sma_50`, `slope_log_21_sma_50`) against this study's own 0.89
 non-redundancy bar -- a proxy for "same cluster," not the kernel-space
-comparison DESIGN's own text literally asks for. Revisit once M16 lands.
+comparison DESIGN's own text literally asks for.
 
 **Scope simplification, named not hidden**: DESIGN's text says "MACD/PPO"
 together. PPO (percentage MACD) would just be MACD normalized by price
@@ -59,7 +57,6 @@ MIN_TICKERS = 30
 
 HORIZONS = (21, 63)
 INCREMENTAL_IC_FLOOR = 0.005
-NONREDUNDANCY_BAR = 0.89
 CONTROL_COLS = ("dist_pct_sma_50", "slope_log_21_sma_50", "mom_12_1")
 NEW_HIGH_WINDOW = 21
 DIVERGENCE_LOOKBACK_DAYS = 126

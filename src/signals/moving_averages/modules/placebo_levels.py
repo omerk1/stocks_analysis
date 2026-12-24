@@ -23,7 +23,7 @@ from src.signals.moving_averages.features.placebo_ma import GROUPS, dist_pct_col
 from src.signals.moving_averages.labels.forward_returns import forward_return
 from src.signals.moving_averages.modules.cross_sectional import decile_turnover_hurdle
 from src.signals.moving_averages.stats.controls import cross_sectional_bucket
-from src.signals.moving_averages.stats.costs import annualize, cost_hurdle
+from src.signals.moving_averages.stats.costs import annualize
 from src.signals.moving_averages.stats.inference import block_bootstrap_spread, block_bootstrap_spread_diff
 from src.signals.moving_averages.stats.shape import distribution_shape, hit_rate_deltas
 

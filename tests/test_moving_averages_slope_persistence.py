@@ -30,18 +30,6 @@ def _synthetic_panel(n_tickers: int = 4, n_days: int = 400, seed: int = 0) -> pd
     return pd.concat(frames, ignore_index=True).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
-def test_efficiency_ratio_high_for_a_pure_trend():
-    close = pd.Series(np.arange(1, 51, dtype=float) + 100)  # straight-line uptrend
-    er = sp.efficiency_ratio(close, period=10)
-    assert er.iloc[15:].min() > 0.9  # near-perfect trend -> ER near 1
-
-
-def test_efficiency_ratio_low_for_pure_oscillation():
-    close = pd.Series(100 + np.tile([1.0, -1.0], 30))  # zero net progress, lots of churn
-    er = sp.efficiency_ratio(close, period=10)
-    assert er.iloc[15:].max() < 0.3
-
-
 def test_prepare_adds_expected_columns_and_preserves_warmup_nan():
     panel = _synthetic_panel()
     working = sp.prepare(panel)

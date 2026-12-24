@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from src.signals.moving_averages.features.respect import bounce_flags
-from src.signals.moving_averages.features.touch import FROM_ABOVE, FROM_BELOW
+from src.signals.moving_averages.features.touch import FROM_ABOVE
 from src.signals.moving_averages.modules import bounce_entry as be
 
 COL = "dist_atr_sma_50"

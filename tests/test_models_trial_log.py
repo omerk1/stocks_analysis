@@ -29,7 +29,7 @@ def test_a_recorded_trial_is_logged(tmp_path):
 def test_a_failed_trial_is_logged_and_the_error_kept(tmp_path):
     path = tmp_path / "TRIALS.csv"
     with pytest.raises(RuntimeError, match="boom"):
-        with trial("E1", SPEC, trials_path=path, artifacts_root=tmp_path) as t:
+        with trial("E1", SPEC, trials_path=path, artifacts_root=tmp_path):
             raise RuntimeError("boom")
     row = read_trials(path).iloc[0]
     assert row["status"] == trial_log.FAILED and "boom" in row["outcome"]

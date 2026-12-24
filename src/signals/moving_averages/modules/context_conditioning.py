@@ -47,7 +47,6 @@ MIN_DATES = 30
 MIN_TICKERS = 30
 
 HORIZON = 21
-LOOKBACK = 200  # above_sma_200 -- the lookback DESIGN's own regime-conditioning language (M9) centers on
 C2_MATCH_COLS = ("mom_tercile", "vol_tercile", "sector")
 
 # Trailing window for the regime bucket -- same 252-trading-day convention

@@ -37,15 +37,6 @@ def _synthetic_panel(n_tickers: int = 8, n_days: int = 300, seed: int = 0) -> pd
     return pd.concat(frames, ignore_index=True).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
-def test_prepare_adds_expected_columns():
-    panel = _synthetic_panel()
-    working = nlp.prepare(panel)
-    for col in ("macd_line", "macd_signal", "macd_histogram", "rsi", "rsi_slope",
-                "stochastic_k", "efficiency_ratio", "rsi_er_interaction",
-                "fwd_ret_21", "fwd_ret_63", "is_new_high", "divergence"):
-        assert col in working.columns
-
-
 def test_oscillators_are_lagged_one_bar():
     panel = _synthetic_panel(n_tickers=1)
     working = nlp.prepare(panel)
@@ -77,16 +68,23 @@ def test_kill_verdict_does_not_fire_when_one_edge_exceeds_floor():
     assert nlp.kill_verdict(tiny, floor=0.005) is False
 
 
-def test_divergence_flag_is_boolean_or_na_and_only_set_on_new_high_rows():
-    panel = _synthetic_panel()
-    working = nlp.prepare(panel)
-    non_high_rows = working[~working["is_new_high"].fillna(False).astype(bool)]
-    # Divergence is only ever meaningfully True/False on new-high rows --
-    # off those rows it may still carry a value from construction, but the
-    # decisive test itself (`histogram_divergence_delta`) restricts its
-    # own population to `is_new_high` before using the flag, checked here.
-    result = nlp.histogram_divergence_delta(working)
-    assert result["n_events"] <= int(working["is_new_high"].sum())
+def test_divergence_flag_compares_each_new_high_with_the_previous_one():
+    working = nlp.prepare(_synthetic_panel())
+    is_high = working["is_new_high"].fillna(False).astype(bool)
+    assert working.loc[~is_high, "divergence"].isna().all()
+
+    n_flagged = 0
+    for _, highs in working[is_high].groupby("ticker"):
+        rows = highs[["date", "macd_histogram", "divergence"]].to_dict("records")
+        assert pd.isna(rows[0]["divergence"])  # no earlier high to compare with
+        for prev, row in zip(rows, rows[1:]):
+            gap = (row["date"] - prev["date"]).days
+            if gap > nlp.DIVERGENCE_LOOKBACK_DAYS or pd.isna(prev["macd_histogram"]) or pd.isna(row["macd_histogram"]):
+                assert pd.isna(row["divergence"])
+            else:
+                assert row["divergence"] == (row["macd_histogram"] < prev["macd_histogram"])
+                n_flagged += bool(row["divergence"])
+    assert n_flagged > 0
 
 
 def test_ambiguous_region_table_restricts_to_a_smaller_population():
@@ -97,12 +95,18 @@ def test_ambiguous_region_table_restricts_to_a_smaller_population():
     assert restricted.iloc[0]["n_events"] < full.iloc[0]["n_events"]
 
 
-def test_zero_vs_signal_diagnostic_returns_rates_between_0_and_1():
-    panel = _synthetic_panel(n_tickers=20, n_days=400)
-    working = nlp.prepare(panel)
-    result = nlp.zero_vs_signal_diagnostic(working)
-    assert 0.0 <= result["zero_line_vs_trend_state_agreement"] <= 1.0
-    assert 0.0 <= result["signal_line_vs_accel_state_agreement"] <= 1.0
+def test_zero_vs_signal_diagnostic_counts_agreement_on_complete_rows():
+    panel = pd.DataFrame({
+        "macd_line":           [1.0, 1.0, -1.0, -1.0, 1.0],
+        "macd_signal":         [0.5, 2.0, -2.0, -0.5, 0.5],
+        "slope_log_21_sma_50": [0.1, 0.1, -0.1, 0.1, np.nan],  # agrees with line > 0: y y y n, last row dropped
+        "slope_log_5_sma_50":  [0.1, 0.1, -0.1, -0.1, 0.1],    # agrees with line > signal: y n n y
+    })
+    assert nlp.zero_vs_signal_diagnostic(panel) == {
+        "zero_line_vs_trend_state_agreement": 0.75,
+        "signal_line_vs_accel_state_agreement": 0.5,
+        "n_rows": 4,
+    }
 
 
 def test_is_new_high_is_lagged_one_bar_and_na_during_warmup():

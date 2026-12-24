@@ -39,7 +39,7 @@ import pandas as pd
 from src.signals.moving_averages.features.panel import apply_lag
 from src.signals.moving_averages.labels.forward_returns import forward_return
 from src.signals.moving_averages.stats.controls import c0_delta, c1_delta, c2_delta, cross_sectional_bucket
-from src.signals.moving_averages.stats.costs import annualize, cost_hurdle, signals_per_year
+from src.signals.moving_averages.stats.costs import cost_hurdle, signals_per_year
 from src.signals.moving_averages.stats.inference import InsufficientBlocksError, block_bootstrap_delta
 from src.signals.moving_averages.stats.shape import distribution_shape, hit_rate_deltas
 

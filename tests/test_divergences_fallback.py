@@ -15,13 +15,12 @@ from src.foundation.market_common import price_basis as pb
 from src.foundation.market_common.data import load_bars
 from src.foundation.market_common.models import Timeframe
 from src.foundation.market_common.price_basis import (
-    MODULES_WITH_FALLBACK,
     PriceBasis,
     resolve_sources,
 )
 from src.foundation.market_common.price_disputes import DisputedDay
 from src.signals.divergences.cli import _run_one, resolve_universe
-from src.signals.divergences.config import VENDOR_FALLBACK, DivergenceConfig
+from src.signals.divergences.config import DivergenceConfig
 from src.signals.divergences.detect import detect
 from src.signals.divergences.store import (
     PRIMARY_SOURCE,
@@ -102,11 +101,6 @@ def test_resolve_sources_drops_whole_history_disputed(conn, synthetic_dispute):
     db.upsert_bars(conn, "bars_1d", DISPUTED, db.YFINANCE_SPLIT_ONLY, _bars(3, 100.0))
     out = resolve_sources(conn, [DISPUTED], PriceBasis.TRADED, fallback=True)
     assert out == {}  # the disputed ticker has no bars at all, nowhere
-
-
-def test_divergences_is_a_fallback_module():
-    assert "divergences" in MODULES_WITH_FALLBACK
-    assert VENDOR_FALLBACK is True
 
 
 def test_resolve_universe_spans_both_sources_and_counts_disputed(conn, synthetic_dispute):

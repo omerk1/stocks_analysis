@@ -179,9 +179,7 @@ def resolve_sources(
     bars_1d). The probe is cheap for tickers on the primary vendor, so it
     stays the default -- modeling's ~1,000-ticker calls must not pay
     full-source scans; only callers resolving thousands of tickers with many
-    off-primary ones (the divergence universe) should opt into listing.
-    (Moved here from models.dataset when divergences opted into the
-    fallback -- one policy, not two drifting copies.)"""
+    off-primary ones (the divergence universe) should opt into listing."""
     if not fallback:
         return dict.fromkeys(tickers, source_for(basis))
     sources = ticker_sources(conn, tickers, basis, fallback=True, members=members)

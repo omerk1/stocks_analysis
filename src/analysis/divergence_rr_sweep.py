@@ -297,12 +297,11 @@ def walk_ticker(
         degen = ok & ~no_atr & (R > 0) & (R < DEGENERATE_R_ATR * atr_c)
         live = ok & ~no_atr & ~invalid & ~degen
         reach_s_full = np.where(is_short[:, None], th_ >= stop[:, None], tl_ <= stop[:, None])
-        gap_s_full = np.where(is_short[:, None], to_ >= stop[:, None], to_ <= stop[:, None])
-        per_eps[eps] = (stop, R, invalid, degen, live, reach_s_full, gap_s_full)
+        per_eps[eps] = (stop, R, invalid, degen, live, reach_s_full)
 
     for v in variants:
         mult, hold, eps = variant_spec(v)
-        stop, R, invalid, degen, live, reach_s_full, gap_s_full = per_eps[eps]
+        stop, R, invalid, degen, live, reach_s_full = per_eps[eps]
 
         # Hits inside the hold window; NaN padding compares False.
         W = slice(0, hold)
@@ -315,7 +314,6 @@ def walk_ticker(
             reach_t = np.where(is_short[:, None], tl_[:, W] <= target[:, None], th_[:, W] >= target[:, None])
             gap_t = np.where(is_short[:, None], to_[:, W] <= target[:, None], to_[:, W] >= target[:, None])
         reach_s = reach_s_full[:, W]
-        gap_s = gap_s_full[:, W]
 
         first_t = np.where(reach_t.any(axis=1), reach_t.argmax(axis=1), hold)
         first_s = np.where(reach_s.any(axis=1), reach_s.argmax(axis=1), hold)

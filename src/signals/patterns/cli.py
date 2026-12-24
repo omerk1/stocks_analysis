@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 
-from src.foundation.data_processing import db
 from src.foundation.market_common import data as data_mod
 from src.foundation.market_common import derived_db
 from src.signals.patterns import store

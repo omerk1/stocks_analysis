@@ -19,7 +19,6 @@ import argparse
 import dataclasses
 import json
 
-from src.foundation.data_processing import db
 from src.signals.gaps import store
 from src.signals.gaps.config import GapConfig
 from src.signals.gaps.detect import detect_on_bars

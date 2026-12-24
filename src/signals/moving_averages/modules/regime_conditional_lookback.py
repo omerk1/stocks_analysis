@@ -34,9 +34,6 @@ ER_PERIOD = 10
 ADX_PERIOD = 14
 C2_MATCH_COLS = ("mom_tercile", "vol_tercile", "sector")
 
-FIT_END = "2016-12-31"
-TEST_START = "2017-01-01"
-
 # PREREGISTRATION.md's own literal kill-criterion floor -- same 0.10%
 # convention every other module in this study uses.
 GAP_FLOOR = 0.001
@@ -278,7 +275,6 @@ def evaluate_kill_criterion(result: dict) -> dict:
     # Rotate the diff CI into "improvement" space: positive means adaptive
     # moved further from zero in the fixed benchmark's own direction.
     rotated_low = min(ci_low * fixed_sign, ci_high * fixed_sign)
-    rotated_high = max(ci_low * fixed_sign, ci_high * fixed_sign)
     improvement_excludes_zero = rotated_low > 0
     if not improvement_excludes_zero:
         return {"module_killed": True, "reason": "ci_spans_zero_or_wrong_direction"}

@@ -1,14 +1,12 @@
 """Context features (DESIGN.md §4.3, "Context") -- specifically the momentum
-and volatility controls the C2 matched control (§6.1) needs, added now
-because M4 is the first module that needs C2 (see PREREGISTRATION.md).
+and volatility controls the C2 matched control (§6.1) needs (see
+PREREGISTRATION.md).
 
 `dist_from_52w_high`/`dist_from_52w_low` added for M2 (PREREGISTRATION.md,
 2026-09-12 -- Minervini Trend Template criteria 6/7 need them directly).
-Still not built here: `days_to_next_earnings`, `gap_pct`,
-`dollar_volume_pctile`, and the full IBD-style `rs_rank` (the
-`relative_strength` module's rating, not this module's simpler `mom_12_1`
--- M2 reuses that module's `compute_stock_vs_market` directly rather than
-duplicating it here, see `modules/stack_minervini.py`) are later scope.
+The full IBD-style `rs_rank` isn't here: it is the `relative_strength`
+module's rating, and M2 calls that module's `compute_stock_vs_market`
+directly (see `modules/stack_minervini.py`).
 """
 
 from __future__ import annotations

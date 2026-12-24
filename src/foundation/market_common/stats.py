@@ -1,7 +1,7 @@
 """Shared outcome-statistics primitive: "many per-event numbers -> one
 honest summary", extracted from `patterns/backtest/evaluator.py::_return_stats`
 (see `docs/features/shared_outcome_statistics_design.md`) so every signal
-module's eventual backtest/aggregation step reports outcomes the same way,
+module's backtest/aggregation step reports outcomes the same way,
 without each one reinventing (or under-reporting) the same statistics.
 
 Deliberately generic over what the values mean (returns, ATR-normalized

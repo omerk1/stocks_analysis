@@ -39,7 +39,6 @@ import argparse
 import sqlite3
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from src.foundation.market_common.price_basis import MODULE_PRICE_BASIS, source_for

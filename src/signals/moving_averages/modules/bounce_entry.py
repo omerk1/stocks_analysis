@@ -39,7 +39,6 @@ from src.signals.moving_averages.features.placebo_ma import dist_atr_column
 from src.signals.moving_averages.features.touch import FROM_ABOVE, FROM_BELOW
 from src.signals.moving_averages.labels.forward_returns import forward_return
 from src.signals.moving_averages.modules.respect_history import (
-    C2_MATCH_COLS,
     C2_MATCH_COLS_WITH_REVERSAL,
     CONTROL_TIERS,
     GROUP_ORDER,
@@ -99,10 +98,6 @@ N_BOOT = 500
 
 def fwd_col(horizon: int) -> str:
     return f"fwd_ret_{horizon}"
-
-
-def bounce_col(ma_col: str, direction: str) -> str:
-    return f"bounce_{ma_col}_{direction}"
 
 
 def event_col(event: str, ma_col: str, direction: str) -> str:
@@ -364,7 +359,6 @@ def evaluate_kill_criterion(primary: pd.DataFrame, sensitivity: pd.DataFrame, ev
     did_col, low_col, high_col = f"did_{PRIMARY_TIER}", f"did_{PRIMARY_TIER}_ci_low", f"did_{PRIMARY_TIER}_ci_high"
     cells = []
     for _, cell in primary.iterrows():
-        sign = EVENT_SPECS[event]["sign"][cell["direction"]]
         gate_focal = bool(cell["focal_ci_excludes_zero"]) and bool(cell["focal_hypothesised_direction"])
         gate_did = bool(cell["did_ci_excludes_zero"]) and bool(cell["did_hypothesised_direction"])
         same = primary[(primary["group"] == cell["group"]) & (primary["direction"] == cell["direction"])]

@@ -272,7 +272,7 @@ def test_state_and_flipped_at_agree_even_after_an_unconfirmed_later_break():
 
 def test_a_resolved_body_fake_after_a_break_confirms_the_flip_too():
     # A body-fake after a break is the same "undercut and rally" evidence
-    # resilience.py already grades as weaker-but-real proof of respect for
+    # `scoring._resilience` grades as weaker-but-real proof of respect for
     # the *new* side: price tried to fall back through toward the old side
     # and failed, closing back on the new side. Not just a clean touch or
     # wick-fake should be able to confirm a flip.

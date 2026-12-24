@@ -21,14 +21,12 @@ ranks don't. `sector` is current-state, not point-in-time
 (`ma_study_insights.md` §2.4): used as-is, the leak documented.
 
 Bars are on `MODULE_PRICE_BASIS["models_features"]` (total return, as in the
-study). Only reads the database; the cache is a parquet file.
+study). Only reads the database; `features/cache.py` stores the result.
 """
 
 from __future__ import annotations
 
-import json
 import sqlite3
-from pathlib import Path
 
 import pandas as pd
 
@@ -99,26 +97,3 @@ def add_ranks(frame: pd.DataFrame, columns: tuple[str, ...] = NUMERIC_COLUMNS) -
     for col in columns:
         out[f"{col}_rank"] = out.groupby("date")[col].rank(pct=True).astype("float32")
     return out
-
-
-def cache_path(out_dir: Path) -> Path:
-    return Path(out_dir) / "baseline_features.parquet"
-
-
-def write_features(features: pd.DataFrame, out_dir: Path, spec: dict) -> Path:
-    path = cache_path(out_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    features.to_parquet(path, index=False)
-    manifest = {**spec, "feature_basis": FEATURE_BASIS.value, "n_rows": len(features),
-                "n_tickers": int(features["ticker"].nunique())}
-    path.with_suffix(".json").write_text(json.dumps(manifest, indent=2, default=str))
-    return path
-
-
-def read_features(out_dir: Path, open_holdout: bool = False) -> pd.DataFrame:
-    path = cache_path(out_dir)
-    manifest = json.loads(path.with_suffix(".json").read_text())
-    check_holdout(manifest["end"], open_holdout)
-    features = pd.read_parquet(path)
-    features.attrs["manifest"] = manifest
-    return features

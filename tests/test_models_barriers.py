@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.models.labels.barriers import LONG, SHORT, BarrierCell, barrier_labels, v1_grid
+from src.models.labels.barriers import SHORT, BarrierCell, barrier_labels, v1_grid
 
 WARMUP = 30  # flat bars, true range 1.0 -> ATR(14) = 1.0
 CELL = BarrierCell(horizon=5, upper=2.0, lower=1.0)

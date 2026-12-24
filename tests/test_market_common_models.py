@@ -23,11 +23,6 @@ def test_pivot_constructor_uses_the_new_field_names_not_the_aliases():
         Pivot(kind=PivotKind.HIGH, timestamp="2020-01-01", price=100.0, confirmed_at="2020-01-01", atr_at_pivot=1.0)
 
 
-def test_pivot_bar_index_defaults_to_zero():
-    pivot = Pivot(kind=PivotKind.LOW, timestamp="2020-01-01", value=1.0, confirmed_at="2020-01-01", threshold_at_pivot=0.1)
-    assert pivot.bar_index == 0
-
-
 def test_pivot_to_dict_excludes_the_alias_properties():
     pivot = Pivot(
         kind=PivotKind.LOW, timestamp="2020-01-01", value=1.0,

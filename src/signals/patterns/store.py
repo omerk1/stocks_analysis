@@ -17,7 +17,7 @@ an earlier run's mutable fields (status/confidence/etc.) on the same
 natural key rather than keeping history -- see the module's own design
 notes for why a dedicated backtest harness (re-running `scanner.detect(
 as_of=X)` fresh, not reading this table's past) is the right tool for
-point-in-time analysis, deferred for now (docs/backlog.md).
+point-in-time analysis (`backtest/evaluator.py`).
 """
 
 from __future__ import annotations

@@ -10,21 +10,6 @@ Kaplan-Meier survival curve for slope-positive runs against a GBM-null
 simulation calibrated to the same volatility level -- DESIGN's own framing:
 "the finding is only interesting where the empirical hazard departs from
 the simulated null."
-
-Shared-feature note: this module originally carried its own local,
-temporary `efficiency_ratio` (built in parallel before a sibling M9 fork's
-`features/regime.py` landed). **Reconciled 2026-09-25**: now imports M9's
-shared `efficiency_ratio` directly. The two implementations differed in one
-respect -- this module's own original version used `.fillna(0.0)`, silently
-treating an undefined warmup row as "zero efficiency ratio" (pure chop)
-rather than missing (a CLAUDE.md invariant #9 concern); `features/regime.py`'s
-version correctly leaves warmup as NaN and only maps `inf` (a zero-volatility
-window) to NaN. Confirmed harmless to every number already logged: this
-module's shortest slope construction (`slope_log_21_sma_20`) needs ~41 days
-of warmup before a run can start, far past `efficiency_ratio`'s own 10-day
-warmup, so no real run-entry row was ever classified via the undefined-as-
-zero path -- checked directly, not assumed, before swapping the
-implementation.
 """
 
 from __future__ import annotations
