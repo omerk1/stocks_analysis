@@ -115,5 +115,5 @@ tests/
 ## Tests
 
 ```bash
-pytest tests/   # ~1,500 tests, about 15 minutes
+bash scripts/run_tests.sh   # ~2,850 tests, 20+ minutes
 ```

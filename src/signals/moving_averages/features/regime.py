@@ -4,9 +4,8 @@ raw (un-lagged) computations; `modules/regime_conditional_lookback.py`
 applies `features/panel.py::apply_lag` before using any of these to
 condition on a forward outcome (CLAUDE.md invariant #2).
 
-`efficiency_ratio` is the same Kaufman construction `features/kernels.py
-::kama` computes inline for its own adaptive smoothing constant, as a
-standalone function (`modules/slope_persistence.py` uses this one).
+`efficiency_ratio` is also what `features/kernels.py::kama` and
+`modules/slope_persistence.py` use.
 """
 
 from __future__ import annotations
@@ -18,9 +17,8 @@ import pandas as pd
 def efficiency_ratio(close: pd.Series, period: int = 10) -> pd.Series:
     """Kaufman's Efficiency Ratio: net directional change over `period`
     bars divided by the sum of absolute bar-to-bar changes over the same
-    window -- 1.0 for a straight-line move, near 0 for pure chop. Identical
-    formula to `features/kernels.py::kama`'s own inline `er` (same
-    `er_period=10` default, Kaufman's own canonical choice).
+    window -- 1.0 for a straight-line move, near 0 for pure chop. The
+    default `period=10` is Kaufman's own canonical choice.
     """
     change = (close - close.shift(period)).abs()
     volatility = close.diff().abs().rolling(period).sum()

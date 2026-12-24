@@ -30,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from src.foundation.market_common.indicators import ema as ema_fn
+from src.signals.moving_averages.features.regime import efficiency_ratio
 
 
 def wma(close: pd.Series, period: int) -> pd.Series:
@@ -79,9 +80,7 @@ def kama(close: pd.Series, er_period: int = 10, fast: int = 2, slow: int = 30) -
     test is still reported as a diagnostic number, just not treated as a
     parameter search target.
     """
-    change = (close - close.shift(er_period)).abs()
-    volatility = close.diff().abs().rolling(er_period).sum()
-    er = (change / volatility).fillna(0.0)
+    er = efficiency_ratio(close, er_period).fillna(0.0)
     fast_sc = 2 / (fast + 1)
     slow_sc = 2 / (slow + 1)
     smoothing = (er * (fast_sc - slow_sc) + slow_sc) ** 2

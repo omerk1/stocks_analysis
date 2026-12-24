@@ -32,10 +32,9 @@ Not in the panel: WMA/HMA/DEMA/KAMA/VWMA (`features/kernels.py`), ribbon
 (`features/ribbon.py`) and regime (`features/regime.py`) features, which the
 modules that need them compute locally; the full lookback grid; and
 point-in-time `mktcap_decile`/`universe_flags` -- Phase 0's hygiene audit
-found the market-cap data
-underneath those too thin to build honestly right now (only 1,011 of 5,304
-active tickers have any `shares_outstanding` history, and none of it is
-point-in-time). `sector` is included as best-effort context but is
+found the market-cap data underneath those too thin to build honestly (only
+1,011 of 5,304 active tickers had any `shares_outstanding` history, and none
+of it was point-in-time). `sector` is included as best-effort context but is
 current-state-only, not point-in-time (`docs/limitations.md`), and is
 labelled as such in this module rather than silently treated as PIT-safe.
 """
