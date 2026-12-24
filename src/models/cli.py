@@ -31,6 +31,11 @@ Commands:
                   `--preregistered F2` runs a Track B one (`trading.PREREGISTERED`).
   close-scorecard  The three-way verdict of a pre-registered scorecard from
                   its logged trials' archived predictions. Read-only.
+  fit-paper-models  Paper trading (`paper_trading.py`): one year's models fitted
+                  once and saved (trained through the year before).
+  score-paper     Paper trading: every forward date in the caches not yet
+                  recorded, scored with its year's models and recorded under
+                  docs/modeling/paper_trading/ (commit it), late dates flagged.
   rescore-scorecard  Score run-scorecard's archived predictions again (e.g.
                   `--rank ev_atr`, plus the random-k baseline), no refit; one
                   TRIALS.csv row per cell (S1b).
@@ -596,6 +601,58 @@ def score_forward(experiment_id: str, as_of: str, features_dir: Path, labels_dir
     return 0
 
 
+def fit_paper_models(year: int, features_dir: Path, labels_dir: Path, store: Path) -> int:
+    from src.models import paper_trading as pt
+    from src.models.features import cache
+    warnings.filterwarnings("ignore")
+    sc = pt.scorecard()
+    features = cache.read_feature_cache(features_dir, open_holdout=True)
+    try:
+        out = pt.fit_year(sc, features, labels_dir, year, store)
+    except (FileExistsError, ValueError) as e:
+        raise SystemExit(str(e)) from None
+    m = pt.read_year(sc, year, store)
+    print(f"{sc.experiment_id} models for {year}: trained {m['train_start']}..{m['train_end']}, "
+          f"{len(m['cells'])} cells x seeds {m['seeds']} -> {out}")
+    return 0
+
+
+def score_paper(features_dir: Path, labels_dir: Path, store: Path, picks_dir: Path) -> int:
+    """Every forward decision date in the caches not yet recorded: scored with
+    its year's models and recorded (`paper_trading.record`), each file also
+    copied where the chart UI's Picks tab lists picks."""
+    import shutil
+
+    from src.models import paper_trading as pt
+    from src.models.features import cache
+    from src.models.forward_files import FORWARD_DIR
+    warnings.filterwarnings("ignore")
+    sc = pt.scorecard()
+    features = cache.read_feature_cache(features_dir, open_holdout=True)
+    end = pt.labels_end(sc, labels_dir)
+    if end != features.attrs["manifest"]["end"]:
+        raise SystemExit(f"the label caches end {end}, the feature cache {features.attrs['manifest']['end']}: "
+                         "build both to the same --end")
+    done = pt.recorded(picks_dir, sc.experiment_id)
+    dates = [d for d in pt.decision_dates(features) if d not in done]
+    if not dates:
+        print("nothing to score: every forward date in these caches is recorded")
+        return 0
+    try:
+        picks = pt.score_dates(sc, features, labels_dir, dates, store)
+        log = pt.record(picks, sc, picks_dir, store, features, end)
+    except (FileExistsError, FileNotFoundError, ValueError) as e:
+        raise SystemExit(str(e)) from None
+    FORWARD_DIR.mkdir(parents=True, exist_ok=True)
+    for name in log["file"]:
+        shutil.copy2(picks_dir / sc.experiment_id / name, FORWARD_DIR / name)
+    late = log[log["late"]]
+    print(f"recorded {len(log)} dates ({log['date'].iloc[0]}..{log['date'].iloc[-1]}), "
+          f"{len(late)} late (past the end of the weekend after their week)")
+    print(f"-> {picks_dir / sc.experiment_id}: commit it before any of these trades can resolve")
+    return 0
+
+
 def close_scorecard(experiment_id: str, features_dir: Path, labels_dir: Path, exclude_tickers: tuple[str, ...],
                     n_boot: int | None = None, open_holdout: bool = False) -> int:
     from src.models import trading, trial_log
@@ -869,6 +926,15 @@ def main(argv: list[str] | None = None) -> int:
     fwd.add_argument("--out", type=Path, default=None, help="default data/models/forward/<id>_<date>.csv, listed by the chart UI's Picks tab")
     fwd.add_argument("--open-holdout", action="store_true",
                      help="confirm a scorecard registered to open the holdout; refused until its test has run every cell")
+    fitp = sub.add_parser("fit-paper-models", help="paper trading: fit and save one year's models, once")
+    scp = sub.add_parser("score-paper", help="paper trading: score and record every forward date not yet recorded")
+    for p_ in (fitp, scp):
+        p_.add_argument("--features", type=Path, required=True, help="a build-features --forward --scorecard HT1 cache")
+        p_.add_argument("--labels", type=Path, required=True, help="a build-labels --forward cache, same --end")
+        p_.add_argument("--store", type=Path, default=Path("data/models/paper_trading"), help="the fitted models")
+    fitp.add_argument("--year", type=int, required=True, help="the picks' year: trained through the year before")
+    scp.add_argument("--picks-dir", type=Path, default=Path("docs/modeling/paper_trading"),
+                     help="the tracked record (one file per date and a log)")
     resc = sub.add_parser("rescore-scorecard", help="score run-scorecard's archived predictions again, no refit")
     resc.add_argument("--features", type=Path, default=Path("data/models/features/sp500"))
     resc.add_argument("--labels", type=Path, default=Path("data/models/labels/sp500"))
@@ -914,6 +980,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "score-forward":
         return score_forward(args.experiment, args.as_of, args.features, args.labels, args.k, args.out,
                              args.open_holdout)
+    if args.command == "fit-paper-models":
+        return fit_paper_models(args.year, args.features, args.labels, args.store)
+    if args.command == "score-paper":
+        return score_paper(args.features, args.labels, args.store, args.picks_dir)
     if args.command == "rescore-scorecard":
         return rescore_scorecard(args.features, args.labels, tuple(args.horizons), args.rank)
     if args.command == "close-experiment":
