@@ -64,3 +64,45 @@ def wide_forward_returns(
         return r, None
     rb = bench.shift(-ENTRY_LAG - h) / bench.shift(-ENTRY_LAG) - 1
     return r, r.sub(rb, axis=0)
+
+
+def trailing_beta(a_close: pd.DataFrame, b_close: pd.DataFrame, window: int = 252,
+                  min_periods: int = 126) -> pd.DataFrame:
+    """Per column, the OLS beta of A's daily returns on B's over the trailing
+    `window` bars ending at (and including) each date: known at that close,
+    so it can be used at a signal on that date. NaN until `min_periods`
+    paired returns exist."""
+    ra = a_close.pct_change(fill_method=None)
+    rb = b_close.pct_change(fill_method=None)
+    both = ra.notna() & rb.notna()
+    ra, rb = ra.where(both), rb.where(both)
+    cov = ra.rolling(window, min_periods=min_periods).cov(rb)
+    var = rb.rolling(window, min_periods=min_periods).var()
+    return cov / var.where(var > 0)
+
+
+def event_relative_returns(
+    close: np.ndarray, bench: np.ndarray, beta: np.ndarray, signal: np.ndarray, col: np.ndarray,
+    h: int, delisted: np.ndarray | None = None,
+) -> np.ndarray:
+    """h-bar return of close[:, col] from the entry close, minus beta x the
+    same-window return of bench[:, col] (a 2-D close frame aligned
+    column-by-column with `close`: each stock's own fund), beta taken at the
+    signal row. The stock side gets the delisting exit, and the fund leg
+    ends on the same bar: a stock that delists inside the window is compared
+    with its fund up to its last close only, not over bars it never held."""
+    r, _ = event_forward_returns(close, signal, col, h, delisted=delisted)
+    n = close.shape[0]
+    entry = signal + ENTRY_LAG
+    end = entry + h
+    inside = end < n
+    valid = ~np.isnan(close)
+    last = n - 1 - np.argmax(valid[::-1], axis=0)  # last valid row per column
+    last = np.where(valid.any(axis=0), last, -1)
+    flagged = np.zeros(close.shape[1], bool) if delisted is None else np.asarray(delisted, bool)
+    stop = np.where(flagged[col] & (last[col] < end), np.maximum(last[col], entry), end)
+    e = np.where(inside, entry, 0)
+    x = np.where(inside, stop, 0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rb = np.where(inside, bench[x, col] / bench[e, col] - 1, np.nan)
+    return r - beta[signal, col] * rb
