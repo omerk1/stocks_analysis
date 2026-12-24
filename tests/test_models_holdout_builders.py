@@ -143,7 +143,7 @@ def stubs(monkeypatch):
     """Every read and build the commands make, recording `open_holdout`."""
     seen = []
 
-    def universe_mask(conn, start, end, indices=("sp500",), open_holdout=False):
+    def universe_mask(conn, start, end, indices=("sp500",), open_holdout=False, forward_holdings=None):
         seen.append(("universe", open_holdout))
         return pd.DataFrame({"ticker": ["A"], "date": [pd.Timestamp(end)], "eligible": [True], "has_bars": [True]})
 

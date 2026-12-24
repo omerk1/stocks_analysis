@@ -54,7 +54,9 @@ build-features, build-labels, build-levels and vendor-check take `--open-holdout
 `--end` past 2021-12-31, for a pre-registered test that opens the holdout. The builders
 then need an explicit, empty or new `--out` (claimed before the database is opened,
 `dataset.claim_cache_dir`), and never write into a directory from the other side of
-the boundary.
+the boundary. build-features and build-labels also take `--forward`: a paper-trading
+cache to any date from 2026-11-20 to the last SPY holdings record, its members from
+those records after the membership table ends (`forward_universe.py`).
 """
 
 from __future__ import annotations
@@ -182,22 +184,45 @@ OPEN_HOLDOUT_HELP = ("build through an --end past 2021-12-31, for a pre-register
                      "recorded in the manifest")
 
 
-def _check_open_end(end: str, open_holdout: bool) -> None:
+FORWARD_HELP = ("a paper-trading cache (PREREGISTRATION.md HT1, 'Paper trading after the test'): members from the "
+                "membership table through 2026-08-18 and from SPY's holdings records from 2026-11-20; --end any "
+                "date from 2026-11-20 to the last record. Opens the holdout; needs an explicit, empty or new --out")
+
+
+def _forward(args) -> Path | None:
+    """`--forward`'s holdings directory (`--holdings`, or the recorder's default), else None."""
+    if not args.forward:
+        if args.holdings is not None:
+            raise SystemExit("--holdings is for --forward")
+        return None
+    from src.foundation.data_processing import etf_holdings
+    return args.holdings or etf_holdings.default_out_dir()
+
+
+def _check_open_end(end: str, open_holdout: bool, forward: Path | None = None) -> None:
     """With --open-holdout, the end must be past the boundary and a
     registered holdout test's data end: a build to any other date would read
-    holdout bars no test uses."""
-    from src.models import dataset, trading
+    holdout bars no test uses. A forward build (paper trading, `--forward`)
+    instead ends on a date from the forward start to the last holdings
+    record: a week's last date."""
+    from src.models import dataset, forward_universe, trading
     try:
         dataset.check_open_end(end, open_holdout)
     except ValueError as e:
         raise SystemExit(f"--open-holdout with --end {end}: {e}") from None
+    if forward is not None:
+        last = forward_universe.last_recorded(forward)
+        if not forward_universe.FORWARD_START <= pd.Timestamp(end) <= last:
+            raise SystemExit(f"--forward with --end {end}: must be from {forward_universe.FORWARD_START.date()} "
+                             f"to the last holdings record in {forward} ({last.date()})")
+        return
     ends = sorted({sc.data_end for sc in trading.PREREGISTERED.values() if sc.open_holdout and sc.data_end})
     if open_holdout and str(pd.Timestamp(end).date()) not in ends:
         raise SystemExit(f"--open-holdout with --end {end}: not a registered holdout data end ({', '.join(ends)})")
 
 
 def _build_into(end: str, out: Path | None, open_holdout: bool, default_out: Path | None = None,
-                levels_root: Path | None = None) -> Path:
+                levels_root: Path | None = None, forward: Path | None = None) -> Path:
     """A cache builder's output directory, checked and claimed
     (`dataset.prepare_build`) before the database is opened, so a refused
     build reads nothing. With `--open-holdout` it must be given: a default
@@ -207,7 +232,7 @@ def _build_into(end: str, out: Path | None, open_holdout: bool, default_out: Pat
     bars first, so the directory stays the holdout's (use another --out for
     a dev build)."""
     from src.models import dataset
-    _check_open_end(end, open_holdout)
+    _check_open_end(end, open_holdout, forward)
     if out is None:
         if open_holdout:
             raise SystemExit("--open-holdout needs an explicit --out: the default is a dev cache's directory")
@@ -296,10 +321,11 @@ def group_specs(scorecard: str | None, group: str | None):
 
 def build_features(db_path: Path, out: Path, start: str, end: str, indices: tuple[str, ...],
                    levels: Path | None, workers: int, scorecard: str | None = None, open_holdout: bool = False,
-                   group: str | None = None) -> int:
+                   group: str | None = None, forward: Path | None = None) -> int:
     from src.models import dataset
     from src.models.features import cache, registry
-    _check_open_end(end, open_holdout)
+    open_holdout = open_holdout or forward is not None
+    _check_open_end(end, open_holdout, forward)
     specs = group_specs(scorecard, group)
     with_levels = bool(cache.level_specs(specs if specs is not None else registry.model_specs()))
     if levels is None:
@@ -307,10 +333,11 @@ def build_features(db_path: Path, out: Path, start: str, end: str, indices: tupl
             raise SystemExit("--open-holdout with level columns needs an explicit --levels (build-levels "
                              "--open-holdout's --out): the default is the dev snapshot cache")
         levels = LEVELS_OUT
-    out = _build_into(end, out, open_holdout, levels_root=levels if with_levels else None)
+    out = _build_into(end, out, open_holdout, levels_root=levels if with_levels else None, forward=forward)
     conn = _read_only(db_path)
     try:
-        universe = dataset.universe_mask(conn, start, end, indices=indices, open_holdout=open_holdout)
+        universe = dataset.universe_mask(conn, start, end, indices=indices, open_holdout=open_holdout,
+                                         forward_holdings=forward)
         path = cache.build_feature_cache(conn, universe, out, specs=specs, open_holdout=open_holdout,
                                          levels_root=levels, workers=workers)
     finally:
@@ -401,13 +428,15 @@ def vendor_check(db_path: Path, features_dir: Path | None, start: str, end: str,
 
 
 def build_labels(db_path: Path, out: Path | None, start: str, end: str, indices: tuple[str, ...],
-                 horizons: tuple[int, ...], open_holdout: bool = False) -> int:
+                 horizons: tuple[int, ...], open_holdout: bool = False, forward: Path | None = None) -> int:
     from src.models import dataset
     warnings.filterwarnings("ignore")
-    out = _build_into(end, out, open_holdout, LABELS_OUT)
+    open_holdout = open_holdout or forward is not None
+    out = _build_into(end, out, open_holdout, LABELS_OUT, forward=forward)
     conn = _read_only(db_path)
     try:
-        universe = dataset.universe_mask(conn, start, end, indices=indices, open_holdout=open_holdout)
+        universe = dataset.universe_mask(conn, start, end, indices=indices, open_holdout=open_holdout,
+                                         forward_holdings=forward)
         rows = universe.loc[universe["has_bars"], ["ticker", "date"]]
         for h in horizons:
             path = dataset.build_labels(conn, rows, h, out, open_holdout=open_holdout)
@@ -791,6 +820,10 @@ def main(argv: list[str] | None = None) -> int:
     lab.add_argument("--indices", nargs="+", default=["sp500"])
     lab.add_argument("--horizons", nargs="+", type=int, default=[10, 21, 42, 63])
     lab.add_argument("--open-holdout", action="store_true", help=OPEN_HOLDOUT_HELP)
+    for p_ in (feat, lab):
+        p_.add_argument("--forward", action="store_true", help=FORWARD_HELP)
+        p_.add_argument("--holdings", type=Path, default=None,
+                        help="the SPY holdings records for --forward (default: data/raw/etf_holdings/spy)")
     run = sub.add_parser("run-experiment", help="run a pre-registered ablation, logging every trial")
     run.add_argument("experiment")
     run.add_argument("--features", type=Path, default=Path("data/models/features/sp500"),
@@ -864,7 +897,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "build-labels":
         return build_labels(args.db, args.out, args.start, args.end, tuple(args.indices), tuple(args.horizons),
-                            args.open_holdout)
+                            args.open_holdout, _forward(args))
     if args.command == "run-experiment":
         return run_experiment(args.experiment, args.features, args.labels,
                               tuple(args.horizons) if args.horizons else None)
@@ -900,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
                             args.tickers, args.smoke, args.open_holdout)
     if args.command == "build-features":
         return build_features(args.db, args.out, args.start, args.end, tuple(args.indices), args.levels,
-                              args.workers, args.scorecard, args.open_holdout, args.group)
+                              args.workers, args.scorecard, args.open_holdout, args.group, _forward(args))
     if args.command == "vendor-check":
         return vendor_check(args.db, args.features, args.start, args.end, args.open_holdout, args.scorecard,
                             args.group)

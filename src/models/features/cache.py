@@ -32,7 +32,7 @@ import pandas as pd
 
 from src.foundation.data_processing import db
 from src.foundation.market_common.price_basis import MODULES_WITH_FALLBACK
-from src.models import dataset
+from src.models import dataset, forward_universe
 from src.models.features import baseline, fundamentals, level_features, market, registry, valuation
 
 # The longest registered warmup is 451 bars (~655 calendar days).
@@ -96,6 +96,8 @@ def build_feature_cache(
     sectors = db.read_ticker_sector(conn)[["ticker", "sector"]]
     sectors["sector"] = sectors["sector"].replace("", pd.NA)
     panel_indices = list(spec.get("indices", ["sp500"]))
+    # A forward universe (paper trading): panel peers from the same holdings records after the table ends.
+    forward = Path(spec["forward"]["holdings_dir"]) if "forward" in spec else None
 
     # Panel sources see every name that was a member of the universe's indices
     # at any point in [first, end] -- eligible or not, delisted ones included --
@@ -108,6 +110,9 @@ def build_feature_cache(
         overlap = (pd.to_datetime(intervals["start_date"]) <= end) & (
             pd.to_datetime(intervals["end_date"]).fillna(pd.Timestamp.max) >= first)
         names = sorted(set(tickers) | set(intervals.loc[overlap, "ticker"]) | {market.BENCHMARK})
+        if forward is not None:
+            names = sorted(set(names) | set(forward_universe.holdings_tickers(
+                forward, max(first, forward_universe.FORWARD_START), end)))
     bars, sources = {}, {}
     for basis in sorted({registry.SOURCES[s.source].basis for s in bar_specs}, key=lambda b: b.value):
         bars[basis] = dataset.read_bars_bulk(conn, names, basis, first, end, fallback=_fallback(basis))
@@ -151,7 +156,10 @@ def build_feature_cache(
             traded = bars[registry.SOURCES["valuation"].basis]
             panel_splits = dataset._read_splits_bulk(conn, traded.attrs["ticker_sources"])
             shares = valuation.load_shares(conn, names, end, panel_splits)
-        context = market.PanelContext(membership=market.members_from_intervals(intervals, panel_bars),
+        members = market.members_from_intervals(intervals, panel_bars)
+        if forward is not None:
+            members = forward_universe.membership_after(members, forward, pd.DatetimeIndex(panel_bars["date"].unique()))
+        context = market.PanelContext(membership=members,
                                       sectors=sectors.set_index("ticker")["sector"],
                                       fundamentals=filings[0], earnings=filings[1], shares=shares)
         pvalues = registry.compute_registered(bars, panel_splits, tuple(panel_specs), rank=False, context=context)
