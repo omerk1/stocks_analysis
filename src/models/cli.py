@@ -605,7 +605,12 @@ def fit_paper_models(year: int, features_dir: Path, labels_dir: Path, store: Pat
     from src.models import paper_trading as pt
     from src.models.features import cache
     warnings.filterwarnings("ignore")
+    from src.models import dataset, forward
     sc = pt.scorecard()
+    try:
+        forward.check_can_score(sc, pd.Timestamp(year=year, month=1, day=1))   # before any cache is read
+    except dataset.HoldoutError as e:
+        raise SystemExit(str(e)) from None
     features = cache.read_feature_cache(features_dir, open_holdout=True)
     try:
         out = pt.fit_year(sc, features, labels_dir, year, store)
@@ -635,10 +640,19 @@ def score_paper(features_dir: Path, labels_dir: Path, store: Path, picks_dir: Pa
                          "build both to the same --end")
     done = pt.recorded(picks_dir, sc.experiment_id)
     dates = [d for d in pt.decision_dates(features) if d not in done]
+    fitted = {y for y in {d.year for d in dates}
+              if (pt.year_dir(store, sc.experiment_id, y) / "manifest.json").exists()}
+    waiting = sorted({d.year for d in dates} - fitted)
+    if waiting:
+        # score what can be scored now; a year without models doesn't hold the others back
+        print(f"no models for {waiting} yet (fit-paper-models --year ...): those dates wait")
+        dates = [d for d in dates if d.year in fitted]
     if not dates:
-        print("nothing to score: every forward date in these caches is recorded")
+        print("nothing to score: every forward date in these caches is recorded or waits for its models")
         return 0
     try:
+        from src.models import forward
+        forward.check_can_score(sc, dates[0])       # the registered test has run every cell
         picks = pt.score_dates(sc, features, labels_dir, dates, store)
         log = pt.record(picks, sc, picks_dir, store, features, end)
     except (FileExistsError, FileNotFoundError, ValueError) as e:

@@ -29,6 +29,19 @@ def _sc():
     return replace(SC, experiment_id="PT", first_train_start="2015-01-02")
 
 
+def _stub_labels(monkeypatch, labels, end=None):
+    monkeypatch.setattr(pt, "read_labels", lambda sc, d, h, cell: labels)
+    monkeypatch.setattr(pt, "labels_end", lambda sc, d: end or labels.attrs["manifest"]["data_end"])
+
+
+def test_a_year_isnt_fitted_on_labels_ending_before_the_features(tmp_path, monkeypatch):
+    _, features, labels = _caches()
+    _stub_labels(monkeypatch, labels, end="2020-06-30")
+    with pytest.raises(ValueError, match="same --end"):
+        pt.fit_year(_sc(), features, tmp_path, 2020, tmp_path)
+    assert not (pt.year_dir(tmp_path, "PT", 2020) / "manifest.json").exists()
+
+
 def test_the_stored_fit_scores_as_forward_scoring_does():
     frame = _frame()
     [cell] = SC.cells(21)
@@ -42,7 +55,7 @@ def test_the_stored_fit_scores_as_forward_scoring_does():
 
 def test_fit_once_score_and_record_once(tmp_path, monkeypatch):
     frame, features, labels = _caches()
-    monkeypatch.setattr(pt, "read_labels", lambda sc, d, h, cell: labels)
+    _stub_labels(monkeypatch, labels)
     sc, store, picks_dir = _sc(), tmp_path / "store", tmp_path / "picks"
     pt.fit_year(sc, features, tmp_path, 2020, store)
     with pytest.raises(FileExistsError, match="once a year"):
@@ -64,7 +77,7 @@ def test_fit_once_score_and_record_once(tmp_path, monkeypatch):
 
 def test_a_year_fitted_for_other_columns_is_refused(tmp_path, monkeypatch):
     frame, features, labels = _caches()
-    monkeypatch.setattr(pt, "read_labels", lambda sc, d, h, cell: labels)
+    _stub_labels(monkeypatch, labels)
     pt.fit_year(_sc(), features, tmp_path, 2020, tmp_path)
     other = replace(_sc(), model_columns=_sc().model_columns[:-1])
     with pytest.raises(ValueError, match="other columns"):

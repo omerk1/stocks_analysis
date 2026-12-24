@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import joblib
@@ -113,9 +113,14 @@ def fit_year(sc: Scorecard, features: pd.DataFrame, labels_dir: Path, year: int,
         raise FileExistsError(f"{out} is already fitted: the models are refitted once a year, never again")
     check_cache(sc, features)
     [fold] = walk_forward_folds((year,), sc.first_train_start)
-    if pd.Timestamp(features.attrs["manifest"]["end"]) < fold.test_start:
-        raise ValueError(f"the feature cache ends {features.attrs['manifest']['end']}, before {year}: its training "
+    end = features.attrs["manifest"]["end"]
+    if pd.Timestamp(end) < fold.test_start:
+        raise ValueError(f"the feature cache ends {end}, before {year}: its training "
                          f"window (to {fold.train_end.date()}) isn't complete")
+    if labels_end(sc, labels_dir) != end:
+        # a stale label cache would leave the training window's last labels unresolved, for good
+        raise ValueError(f"the label caches end {labels_end(sc, labels_dir)}, the feature cache {end}: "
+                         "build both to the same --end")
     out.mkdir(parents=True, exist_ok=True)
     cells, caches = {}, None
     for h in sc.horizons:
@@ -135,7 +140,8 @@ def fit_year(sc: Scorecard, features: pd.DataFrame, labels_dir: Path, year: int,
             print(f"  fitted {sc.experiment_id} {year} {_cell_name(cell)}", flush=True)
     manifest = {"experiment_id": sc.experiment_id, "year": year, "train_start": str(fold.train_start.date()),
                 "train_end": str(fold.train_end.date()), "model_columns": list(sc.model_columns),
-                "seeds": list(sc.seeds), "cells": cells, **(caches or {}),
+                "seeds": list(sc.seeds), "config": asdict(sc.config), "rank": sc.rank, "cells": cells,
+                **(caches or {}),
                 "git_sha": _git_sha(), "fitted_at": pd.Timestamp.now("UTC").isoformat()}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))     # last: marks the year fitted
     return out
@@ -149,8 +155,11 @@ def read_year(sc: Scorecard, year: int, store: Path = STORE) -> dict:
         raise FileNotFoundError(f"no {sc.experiment_id} models for {year} under {store}: run fit-paper-models first")
     m = json.loads(path.read_text())
     want = {_cell_name(c) for h in sc.horizons for c in sc.cells(h)}
-    if m["model_columns"] != list(sc.model_columns) or m["seeds"] != list(sc.seeds) or set(m["cells"]) != want:
-        raise ValueError(f"{path} was fitted for other columns, seeds or cells than {sc.experiment_id}'s")
+    [fold] = walk_forward_folds((year,), sc.first_train_start)
+    if (m["model_columns"] != list(sc.model_columns) or m["seeds"] != list(sc.seeds) or set(m["cells"]) != want
+            or m.get("config") != asdict(sc.config) or m.get("rank") != sc.rank
+            or m["train_start"] != str(fold.train_start.date())):
+        raise ValueError(f"{path} was fitted for other columns, seeds, cells or settings than {sc.experiment_id}'s")
     return m
 
 
@@ -160,6 +169,8 @@ def score_cell(sc: Scorecard, frame: pd.DataFrame, cell: BarrierCell, as_of: pd.
                k: int | None = None) -> pd.DataFrame:
     """`forward.score_cell` with the fit from the store (`fitted`: the
     cell's saved fits and "neither" return)."""
+    if sc.rank != "ev_atr":
+        raise ValueError(f"forward scoring ranks by EV in ATR units, the registered tests' rank; got {sc.rank!r}")
     k = sc.verdict_k if k is None else k
     rows = frame[frame["date"] == as_of].dropna(subset=["atr", "close_t"])
     if rows.empty:
@@ -232,14 +243,15 @@ def record(picks: dict[pd.Timestamp, pd.DataFrame], sc: Scorecard, picks_dir: Pa
         # the registered picks file carries the git SHA and the fit's dates itself
         picks[d].assign(git_sha=sha, trained_from=m["train_start"], trained_through=m["train_end"]).to_csv(
             base / name, index=False)
-        rows.append({"date": str(d.date()), "scored_at": now.isoformat(), "deadline": deadline(d).isoformat(),
-                     "late": bool(now > deadline(d)), "git_sha": sha, "model_year": d.year,
-                     "models_fitted_at": m["fitted_at"], "features_end": features.attrs["manifest"]["end"],
-                     "labels_end": labels_end, "n_picks": len(picks[d]), "file": name})
-    new = pd.DataFrame(rows, columns=LOG_COLUMNS)
-    log = base / "log.csv"
-    new.to_csv(log, mode="a", header=not log.exists(), index=False)
-    return new
+        row = {"date": str(d.date()), "scored_at": now.isoformat(), "deadline": deadline(d).isoformat(),
+               "late": bool(now > deadline(d)), "git_sha": sha, "model_year": d.year,
+               "models_fitted_at": m["fitted_at"], "features_end": features.attrs["manifest"]["end"],
+               "labels_end": labels_end, "n_picks": len(picks[d]), "file": name}
+        # each date's log row right after its file: a failure on a later date leaves no orphan file
+        log = base / "log.csv"
+        pd.DataFrame([row], columns=LOG_COLUMNS).to_csv(log, mode="a", header=not log.exists(), index=False)
+        rows.append(row)
+    return pd.DataFrame(rows, columns=LOG_COLUMNS)
 
 
 def labels_end(sc: Scorecard, labels_dir: Path) -> str | None:
